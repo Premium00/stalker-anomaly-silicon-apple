@@ -47,4 +47,4 @@ zip="$dist/anomaly-engine-arm64.zip"
 rm -f "$zip"
 (cd "$stage" && ditto -c -k --sequesterRsrc --keepParent . "$zip")
 rm -rf "$stage"
-shasum -a 256 "$zip" | tee "$zip.sha256"
+(cd "$(dirname "$zip")" && shasum -a 256 "$(basename "$zip")") | tee "$zip.sha256"

@@ -105,5 +105,5 @@ ditto "$app" "$stage/stalker-anomaly-silicon-apple.app"
 ln -s /Applications "$stage/Applications"
 hdiutil create -volname "stalker-anomaly-silicon-apple" -srcfolder "$stage" -fs APFS -format ULFO -ov "$dmg" >/dev/null
 rm -rf "$stage"
-shasum -a 256 "$dmg" | tee "$dmg.sha256"
+(cd "$(dirname "$dmg")" && shasum -a 256 "$(basename "$dmg")") | tee "$dmg.sha256"
 du -sh "$app" "$dmg"
