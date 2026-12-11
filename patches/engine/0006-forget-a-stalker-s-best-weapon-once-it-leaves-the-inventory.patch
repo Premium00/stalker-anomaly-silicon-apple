@@ -1,0 +1,31 @@
+Forget a stalker's best weapon once it leaves the inventory
+
+m_best_item_to_kill and m_best_ammo kept pointing at items that scripts
+had taken away and destroyed; update_best_item_info_impl then cast the
+freed object and crashed (SIGSEGV in __dynamic_cast).
+
+diff --git a/src/xrGame/ai/stalker/ai_stalker_fire.cpp b/src/xrGame/ai/stalker/ai_stalker_fire.cpp
+index 0bd316aa..24c3d9e3 100644
+--- a/src/xrGame/ai/stalker/ai_stalker_fire.cpp
++++ b/src/xrGame/ai/stalker/ai_stalker_fire.cpp
+@@ -461,6 +461,20 @@ void CAI_Stalker::OnItemDrop(CInventoryItem* inventory_item, bool just_before_de
+ 
+ void CAI_Stalker::update_best_item_info()
+ {
++	// the remembered items may have left the inventory and been destroyed since (scripts release items freely): drop the
++	// pointers then, using one crashed in the update_best_weapon call below
++	auto owned = [this](const CInventoryItem* item)
++	{
++		return std::find(inventory().m_all.begin(), inventory().m_all.end(), item) != inventory().m_all.end();
++	};
++	if (m_best_item_to_kill && !owned(m_best_item_to_kill))
++	{
++		m_best_item_to_kill = 0;
++		m_item_actuality = false;
++	}
++	if (m_best_ammo && !owned(m_best_ammo))
++		m_best_ammo = 0;
++
+ 	if (m_bTrading || !m_can_select_weapon)
+ 		return;
+ 

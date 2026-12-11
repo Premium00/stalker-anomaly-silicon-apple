@@ -1,0 +1,136 @@
+Apple: convert when copying between RGBA8 and BGRA8 textures
+
+The swap chain is BGRA8 whatever DXGI format the game asked for, so the
+blit that copies it into the RGBA8 PDA screen (and the scope picture)
+swapped red and blue. Such copies now go through a small draw that reads
+the source and writes the destination, which converts.
+
+diff --git a/src/Platform/MetalD3D11/src/mtl_context.h b/src/Platform/MetalD3D11/src/mtl_context.h
+index 42632cb2..ecc14f9e 100644
+--- a/src/Platform/MetalD3D11/src/mtl_context.h
++++ b/src/Platform/MetalD3D11/src/mtl_context.h
+@@ -215,6 +215,12 @@ private:
+     void copyTextureSubresource(TextureCore* dst, UINT dstSub, UINT dx, UINT dy, UINT dz, TextureCore* src, UINT srcSub,
+                                 const D3D11_BOX* box);
+     id<MTLTexture> resolveTexture(TextureCore* t);
++    // Copies between RGBA8 and BGRA8 textures (the swap chain is BGRA8 whatever DXGI format was asked for) with a draw, which
++    // converts, instead of a blit, which copies bytes and swaps red and blue
++    bool swizzledCopy(id<MTLTexture> src, UINT sMip, UINT sSlice, UINT sx, UINT sy, UINT w, UINT h, id<MTLTexture> dst, UINT dMip,
++                      UINT dSlice, UINT dx, UINT dy);
++    id<MTLRenderPipelineState> swzPso_[2] = {nil, nil};
++    id<MTLTexture> swzTmp_ = nil;
+ 
+     Device* dev_;
+     id<MTLCommandBuffer> cb_ = nil;
+diff --git a/src/Platform/MetalD3D11/src/mtl_context.mm b/src/Platform/MetalD3D11/src/mtl_context.mm
+index e1236bd6..2f8a13b1 100644
+--- a/src/Platform/MetalD3D11/src/mtl_context.mm
++++ b/src/Platform/MetalD3D11/src/mtl_context.mm
+@@ -1920,18 +1920,105 @@ void SetMarker(LPCWSTR) override {}
+         dst->lastWriteSerial = serial_;
+         return;
+     }
+-    [be copyFromTexture:resolveTexture(src)
++    id<MTLTexture> srcT = resolveTexture(src);
++    id<MTLTexture> dstT = resolveTexture(dst);
++    if (d == 1 && swizzledCopy(srcT, sMip, sSlice, sx, sy, w, h, dstT, dMip, dSlice, dx, dy))
++    {
++        dst->lastWriteSerial = serial_;
++        return;
++    }
++    be = blit(true);
++    [be copyFromTexture:srcT
+             sourceSlice:sSlice
+             sourceLevel:sMip
+            sourceOrigin:MTLOriginMake(sx, sy, sz)
+              sourceSize:MTLSizeMake(w, h, d)
+-              toTexture:resolveTexture(dst)
++              toTexture:dstT
+        destinationSlice:dSlice
+        destinationLevel:dMip
+       destinationOrigin:MTLOriginMake(dx, dy, dz)];
+     dst->lastWriteSerial = serial_;
+ }
+ 
++bool Context::swizzledCopy(id<MTLTexture> src, UINT sMip, UINT sSlice, UINT sx, UINT sy, UINT w, UINT h, id<MTLTexture> dst, UINT dMip,
++                           UINT dSlice, UINT dx, UINT dy)
++{
++    auto rgba = [](MTLPixelFormat f) { return f == MTLPixelFormatRGBA8Unorm || f == MTLPixelFormatRGBA8Unorm_sRGB; };
++    auto bgra = [](MTLPixelFormat f) { return f == MTLPixelFormatBGRA8Unorm || f == MTLPixelFormatBGRA8Unorm_sRGB; };
++    const MTLPixelFormat sf = src.pixelFormat, df = dst.pixelFormat;
++    if (!((rgba(sf) && bgra(df)) || (bgra(sf) && rgba(df))))
++        return false;
++    if (!(dst.usage & MTLTextureUsageRenderTarget) || dst.textureType != MTLTextureType2D || src.textureType != MTLTextureType2D)
++        return false;
++    const int pi = df == MTLPixelFormatRGBA8Unorm ? 0 : (df == MTLPixelFormatBGRA8Unorm ? 1 : -1);
++    if (pi < 0)
++        return false;
++    if (!swzPso_[pi])
++    {
++        static NSString* const kSrc = @"#include <metal_stdlib>\n"
++                                       "using namespace metal;\n"
++                                       "struct VO { float4 p [[position]]; };\n"
++                                       "vertex VO swz_vs(uint v [[vertex_id]]) { float2 u = float2((v << 1) & 2, v & 2); VO o; "
++                                       "o.p = float4(u * 2.0 - 1.0, 0.0, 1.0); return o; }\n"
++                                       "fragment float4 swz_fs(VO i [[stage_in]], texture2d<float> t [[texture(0)]], "
++                                       "constant int2& o [[buffer(0)]]) { return t.read(uint2(int2(i.p.xy) - o)); }\n";
++        NSError* err = nil;
++        id<MTLLibrary> lib = dev_->newLibraryFromMsl(kSrc, &err);
++        if (!lib)
++        {
++            Log("swizzled copy: shader compile failed: %s", err.localizedDescription.UTF8String);
++            return false;
++        }
++        MTLRenderPipelineDescriptor* pd = [MTLRenderPipelineDescriptor new];
++        pd.vertexFunction = [lib newFunctionWithName:@"swz_vs"];
++        pd.fragmentFunction = [lib newFunctionWithName:@"swz_fs"];
++        pd.colorAttachments[0].pixelFormat = df;
++        swzPso_[pi] = [dev_->mtl newRenderPipelineStateWithDescriptor:pd error:&err];
++        if (!swzPso_[pi])
++        {
++            Log("swizzled copy: pipeline failed: %s", err.localizedDescription.UTF8String);
++            return false;
++        }
++    }
++    // the source may be a drawable that cannot be sampled: blit it (same format, a plain copy) into a readable scratch texture
++    if (!swzTmp_ || swzTmp_.width < w || swzTmp_.height < h || swzTmp_.pixelFormat != sf)
++    {
++        MTLTextureDescriptor* td = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:sf width:w height:h mipmapped:NO];
++        td.usage = MTLTextureUsageShaderRead;
++        td.storageMode = MTLStorageModePrivate;
++        swzTmp_ = [dev_->mtl newTextureWithDescriptor:td];
++        swzTmp_.label = @"Swizzled copy scratch";
++    }
++    id<MTLBlitCommandEncoder> be = blit(true);
++    [be copyFromTexture:src
++            sourceSlice:sSlice
++            sourceLevel:sMip
++           sourceOrigin:MTLOriginMake(sx, sy, 0)
++             sourceSize:MTLSizeMake(w, h, 1)
++              toTexture:swzTmp_
++       destinationSlice:0
++       destinationLevel:0
++      destinationOrigin:MTLOriginMake(0, 0, 0)];
++    endEncoder();
++    MTLRenderPassDescriptor* rp = [MTLRenderPassDescriptor renderPassDescriptor];
++    rp.colorAttachments[0].texture = dst;
++    rp.colorAttachments[0].level = dMip;
++    rp.colorAttachments[0].slice = dSlice;
++    rp.colorAttachments[0].loadAction = MTLLoadActionLoad;
++    rp.colorAttachments[0].storeAction = MTLStoreActionStore;
++    id<MTLRenderCommandEncoder> re = [cb_ renderCommandEncoderWithDescriptor:rp];
++    re.label = @"Swizzled copy";
++    [re setRenderPipelineState:swzPso_[pi]];
++    [re setViewport:(MTLViewport){double(dx), double(dy), double(w), double(h), 0.0, 1.0}];
++    [re setScissorRect:(MTLScissorRect){dx, dy, w, h}];
++    const int32_t off[2] = {int32_t(dx), int32_t(dy)};
++    [re setFragmentBytes:off length:sizeof(off) atIndex:0];
++    [re setFragmentTexture:swzTmp_ atIndex:0];
++    [re drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
++    [re endEncoding];
++    return true;
++}
++
+ void Context::CopyResource(ID3D11Resource* pDst, ID3D11Resource* pSrc)
+ {
+     ResourceCore* d = CoreOf(pDst);

@@ -1,0 +1,566 @@
+{
+  "schema": 1,
+  "modpack": {
+    "name": "stalker-anomaly-silicon-apple",
+    "version": "0.1.3"
+  },
+  "game": {
+    "name": "Anomaly 1.5.3",
+    "download": {
+      "url": "https://www.moddb.com/downloads/start/277404",
+      "page": "https://www.moddb.com/mods/stalker-anomaly/downloads/stalker-anomaly-153",
+      "file": "Anomaly-1.5.3-Full.2.7z",
+      "size": 9742156148,
+      "md5": "d6bce51a4e6d98f9610ef0aa967ba964"
+    }
+  },
+  "mods": [
+    {
+      "id": "mcm",
+      "name": "Anomaly Mod Configuration Menu",
+      "author": "RAX",
+      "version": "1.6.0",
+      "group": "Core",
+      "description": "Settings menu that most mods use.",
+      "download": {
+        "url": "https://github.com/RAX-Anomaly/Anomaly-Mod-Configuration-Menu/archive/0e0484ba9636336abee8e89a79c2daece5249689.zip",
+        "page": "https://github.com/RAX-Anomaly/Anomaly-Mod-Configuration-Menu",
+        "file": "Anomaly-Mod-Configuration-Menu-0e0484b.zip"
+      },
+      "install": [
+        "Anomaly-Mod-Configuration-Menu-0e0484ba9636336abee8e89a79c2daece5249689"
+      ]
+    },
+    {
+      "id": "demonized-scripts",
+      "name": "Demonized script dependencies",
+      "author": "TheMrDemonized",
+      "group": "Core",
+      "description": "Time events and custom functor autoinject, used by several mods.",
+      "download": {
+        "url": "https://github.com/themrdemonized/anomaly-demonized-scripts/archive/4f6e120337c764b7adb8183db69174f28bc285bb.zip",
+        "page": "https://github.com/themrdemonized/anomaly-demonized-scripts",
+        "file": "anomaly-demonized-scripts-4f6e120.zip"
+      },
+      "install": [
+        "anomaly-demonized-scripts-4f6e120337c764b7adb8183db69174f28bc285bb/demonized_time_events",
+        "anomaly-demonized-scripts-4f6e120337c764b7adb8183db69174f28bc285bb/custom_functor_autoinject"
+      ]
+    },
+    {
+      "id": "ledge-grabbing-libs",
+      "name": "Ledge Grabbing script libraries",
+      "author": "TheMrDemonized",
+      "group": "Core",
+      "description": "Geometry ray and randomizing functions from the mod's GitHub repository; the ModDB archive does not include them.",
+      "download": {
+        "url": "https://github.com/themrdemonized/Ledge-Grabbing-Mantling/archive/a3ef5acef12f2a63c6b323ebf70349a893d46459.zip",
+        "page": "https://github.com/themrdemonized/Ledge-Grabbing-Mantling",
+        "file": "Ledge-Grabbing-Mantling-a3ef5ac.zip"
+      },
+      "install": [
+        "Ledge-Grabbing-Mantling-a3ef5acef12f2a63c6b323ebf70349a893d46459"
+      ]
+    },
+    {
+      "id": "soundscape-overhaul",
+      "name": "Soundscape Overhaul",
+      "author": "Solarint",
+      "version": "3.0",
+      "group": "Audio",
+      "download": {
+        "url": "https://www.moddb.com/addons/start/183466",
+        "page": "https://www.moddb.com/mods/stalker-anomaly/addons/soundscape-overhaul-2",
+        "file": "Soundscape_Overhaul_3.0.zip",
+        "size": 355695647,
+        "md5": "0fd082a51a59f4d35a18a2431cd7f344",
+        "sha256": "468b996ad81f8f91ec4018399a608dfae6d2d02cbf6e1c0e147450a16d2f1b59"
+      },
+      "install": [
+        "SCO3 P.1 Real Mutant Sounds",
+        "SCO3 P.2 New Outdoor Sounds",
+        "SCO3 P.3 New Underground Sounds",
+        "SCO3 Addon - Anomaly Sounds"
+      ]
+    },
+    {
+      "id": "beefs-nvgs",
+      "name": "Beef's Shader Based NVGs",
+      "author": "theRealBeef",
+      "version": "1.1.1",
+      "group": "Graphics",
+      "description": "Night vision as shaders. Loaded before Screen Space Shaders, which replaces some of its files.",
+      "download": {
+        "url": "https://www.moddb.com/addons/start/223134",
+        "page": "https://www.moddb.com/mods/stalker-anomaly/addons/beefs-shader-based-nvgs-v10",
+        "file": "Beefs_NVGs.1.zip",
+        "size": 77867,
+        "md5": "4d6a11b2aef180b990452053144b9b2e",
+        "sha256": "fcf2e93c2541a2d3727730a879367576666ee263692f57c79c52c094676bf636"
+      },
+      "install": [
+        "Beef's NVGs"
+      ],
+      "exclude": [
+        "scripts/item_device.script.bak"
+      ]
+    },
+    {
+      "id": "screen-space-shaders",
+      "name": "Screen Space Shaders",
+      "author": "Ascii1457",
+      "version": "23.5",
+      "group": "Graphics",
+      "download": {
+        "url": "https://www.moddb.com/addons/start/228793",
+        "page": "https://www.moddb.com/mods/stalker-anomaly/addons/screen-space-shaders",
+        "file": "ScreenSpaceShaders_Update23_5.zip",
+        "size": 160300234,
+        "md5": "fc481c577b5dcbdffae1cbe85373f5a8",
+        "sha256": "f442e925248620451b525ac037b0a58b9bd97303abcecc695d600b71884025b4"
+      },
+      "install": [
+        "00 - MAIN FILE",
+        "00 - PATCH - [ Beefs NVGs ]",
+        "01 - AO",
+        "02 - SSS",
+        "03 - SSR",
+        "04 - SSR Water",
+        "05 - Rain",
+        "05 - Rain - Footsteps",
+        "05 - Rain - HUD Raindrops",
+        "05 - Rain - Puddles",
+        "06 - Weapons DOF",
+        "07 - Indirect Light",
+        "08 - New Shadow & Light Features",
+        "09 - Interactive Grass",
+        "10 - Wind",
+        "10 - Wind - [OPTIONAL] Vanilla Emission",
+        "11 - Terrain Upgrade",
+        "50 - PostProcess - LUT",
+        "51 - PostProcess - BLOOM",
+        "90 - SKY DEBANDING",
+        "91 - FLORA FIXES & IMPROVEMENTS",
+        "92 - FOG",
+        "93 - BLOOD DECALS",
+        "95 - PARALLAX",
+        "96 - GLASS"
+      ],
+      "exclude": [
+        "scripts/ssfx_weapons_dof.script",
+        "scripts/ssfx_weapons_dof_mcm.script",
+        "scripts/ssfx_weapons_dof_settings.script"
+      ],
+      "description": "Without motion blur (white screen on Metal), TAA (too slow) and the weapon depth of field scripts."
+    },
+    {
+      "id": "boomsticks-and-sharpsticks",
+      "name": "Boomsticks and Sharpsticks",
+      "author": "Mich_Cartman",
+      "version": "02-Oct-2022",
+      "group": "Weapons",
+      "description": "Weapon overhaul: new models, animations and textures (2.9 GB download).",
+      "download": {
+        "url": "https://www.moddb.com/addons/start/182679",
+        "page": "https://www.moddb.com/mods/stalker-anomaly/addons/boomsticks-and-sharpsticks",
+        "file": "Boomsticks_and_Sharpsticks_02-Oct-2022.7z",
+        "size": 3089133796,
+        "md5": "d10bdfbf20739f860bded04830eb5267"
+      },
+      "install": [
+        ""
+      ]
+    },
+    {
+      "id": "msbs-grot",
+      "name": "MSBS Grot",
+      "author": "bert",
+      "version": "11",
+      "group": "Weapons",
+      "download": {
+        "url": "https://www.moddb.com/addons/start/298130",
+        "page": "https://www.moddb.com/mods/stalker-anomaly/addons/msbs-grot",
+        "file": "MSBS_Grot.11.7z",
+        "size": 267408536,
+        "md5": "884cf02d2a3708057a5f7dc165789992",
+        "sha256": "1939ae38b1b0a012eb6d1d9f7001ef06e31cf9e122959e0ebbba4115d727870a"
+      },
+      "install": [
+        "Main",
+        "Patches/Scripts",
+        "Patches/Sprint Transitions",
+        "Patches/Trades"
+      ]
+    },
+    {
+      "id": "pretty-reanimated-pistols",
+      "name": "Pretty Reanimated Pistols",
+      "author": "FIREBREATH1001",
+      "version": "11",
+      "group": "Weapons",
+      "download": {
+        "url": "https://www.moddb.com/addons/start/259024",
+        "page": "https://www.moddb.com/mods/stalker-anomaly/addons/pretty-reanimated-pistols",
+        "file": "Pretty_Reanimated_Pistols_FOMOD.11.zip",
+        "size": 23217693,
+        "md5": "49107d0a0c4e11aeae66b18f65985fb7",
+        "sha256": "fa06a01ab0dfd5a9d8c840137eeb76b429a498633c3de8162c2fea6ff336c760"
+      },
+      "install": [
+        "Pretty Reanimated Pistols FOMOD"
+      ]
+    },
+    {
+      "id": "pretty-pistols-pack",
+      "name": "Pretty Pistols Pack",
+      "author": "Strogglet15",
+      "version": "19",
+      "group": "Weapons",
+      "download": {
+        "url": "https://www.moddb.com/addons/start/228968",
+        "page": "https://www.moddb.com/mods/stalker-anomaly/addons/pretty-pistols-pack",
+        "file": "Pretty_Pistols_Pack.19.zip",
+        "size": 476763204,
+        "md5": "1782ebc38e9f2d1786555bd885b0a158",
+        "sha256": "8f0f2715dbe8029edfa4ccec2f7d43f43a6cb9e2c0e979d592c3cb762c7f8310"
+      },
+      "install": [
+        ""
+      ]
+    },
+    {
+      "id": "bas-pistols-reanimation",
+      "name": "BaS Pistols Reanimation Pack",
+      "author": "frostychun",
+      "version": "14",
+      "group": "Weapons",
+      "download": {
+        "url": "https://www.moddb.com/addons/start/273621",
+        "page": "https://www.moddb.com/mods/stalker-anomaly/addons/bas-pistols-reanimation-pack",
+        "file": "BAS_Pistols_Reanimation_Pack.14.7z",
+        "size": 13714144,
+        "md5": "aaa80e224eb5b56a423051d8d82b5ae6",
+        "sha256": "a10e06fd829d24caf8c4343c557224b323c1c0aef3571b1aeee61b54cc2ad888"
+      },
+      "install": [
+        "BAS Pistols Reanimation Pack/BAS Pistols Reanimation Pack"
+      ],
+      "requires": [
+        "boomsticks-and-sharpsticks",
+        "pretty-reanimated-pistols"
+      ]
+    },
+    {
+      "id": "ak-reanimation",
+      "name": "AK Family Reanimation",
+      "author": "NickolasNikova",
+      "group": "Weapons",
+      "download": {
+        "url": "https://www.moddb.com/addons/start/273749",
+        "page": "https://www.moddb.com/mods/stalker-anomaly/addons/ak-reanimation-moddb-release",
+        "file": "AK_Reanimation_Moddb_Release.rar",
+        "size": 184262930,
+        "md5": "581ebcccbb432bbc93ef5da3b57cac4b",
+        "sha256": "7f80d3f6200f79bd699c389d039944269ebfed0ac110b07c1c1900fb07ba6ffe"
+      },
+      "install": [
+        "AK Reanimation"
+      ],
+      "requires": [
+        "boomsticks-and-sharpsticks"
+      ]
+    },
+    {
+      "id": "mossberg-590a1",
+      "name": "Mossberg 590A1",
+      "author": "SoulCrystal",
+      "version": "3",
+      "group": "Weapons",
+      "download": {
+        "url": "https://www.moddb.com/addons/start/278854",
+        "file": "SoulCrystal_Mossberg_590A1.3.zip",
+        "size": 85808980,
+        "md5": "002cde0b0f1fbc1b2badc25dba13e2dd",
+        "sha256": "0c9f60acb691cc8f78630acee6ed8666d60d4d13d02ceb11bb98884fdf0c518c"
+      },
+      "install": [
+        "[SoulCrystal] Mossberg 590A1/main",
+        "[SoulCrystal] Mossberg 590A1/patches/bas",
+        "[SoulCrystal] Mossberg 590A1/patches/bc7_textures"
+      ],
+      "requires": [
+        "boomsticks-and-sharpsticks"
+      ]
+    },
+    {
+      "id": "camera-reanimation-inertia",
+      "name": "Camera Reanimation Project - I.N.E.R.T.I.A.",
+      "author": "IENCE",
+      "version": "1.2",
+      "group": "Animations",
+      "download": {
+        "url": "https://www.moddb.com/addons/start/217738",
+        "page": "https://www.moddb.com/mods/stalker-anomaly/addons/camera-reanimation-project-inertia",
+        "file": "Camera_Reanimation_Project_-_I.N.E.R.T.I.A._V1.2.zip",
+        "size": 127374,
+        "md5": "dc14856c66ef2a728c0f5cb2305b3512",
+        "sha256": "dd23b39def144923329bbe99e2fe74a228c29dc8b63a18d4316e5f0eafeb65ad"
+      },
+      "install": [
+        "Camera Reanimation Project - I.N.E.R.T.I.A. V1.2"
+      ]
+    },
+    {
+      "id": "weapon-cover-tilt",
+      "name": "Weapon Cover Tilt",
+      "author": "TheMrDemonized",
+      "version": "22",
+      "group": "Animations",
+      "download": {
+        "url": "https://www.moddb.com/addons/start/233184",
+        "page": "https://www.moddb.com/mods/stalker-anomaly/addons/weapon-cover-tilt-inertia",
+        "file": "Weapon_Cover_Tilt.22.zip",
+        "size": 1428870,
+        "md5": "5164eee7e81acd7297776f3a90bef664",
+        "sha256": "d0efc3b1b0a3e7fe8a556b1261dbbca17842992a622c093cf766cd4c1fd26dec"
+      },
+      "install": [
+        "Weapon_Cover_Tilt_MAIN"
+      ]
+    },
+    {
+      "id": "weapon-sway",
+      "name": "Weapon Sway",
+      "author": "bvcx",
+      "version": "1.11",
+      "group": "Animations",
+      "download": {
+        "url": "https://www.moddb.com/addons/start/217661",
+        "page": "https://www.moddb.com/mods/stalker-anomaly/addons/weapon-sway",
+        "file": "Weapon_Sway_1.11.zip",
+        "size": 44340,
+        "md5": "a144c3890dc617943a748f4f6813182d",
+        "sha256": "33a148ab4109b728d3058027c059a6260d4f272c04ab0e9dfdf617cd8de20dd4"
+      },
+      "install": [
+        ""
+      ]
+    },
+    {
+      "id": "fluid-aim",
+      "name": "Fluid Aim",
+      "author": "Skieppy",
+      "version": "1.3",
+      "group": "Animations",
+      "download": {
+        "url": "https://www.moddb.com/addons/start/213437",
+        "page": "https://www.moddb.com/mods/stalker-anomaly/addons/fluid-aim-for-anomaly-151",
+        "file": "Fluid_Aim_v1.3.zip",
+        "size": 2469,
+        "md5": "f2d7888b1ff9c610fc6c2d0bbb65496c",
+        "sha256": "108799e00338ea046f04cebff9d7add009a414ad8ffe9a15dd2c8c2984059a3c"
+      },
+      "install": [
+        "Fluid Aim"
+      ]
+    },
+    {
+      "id": "ledge-grabbing",
+      "name": "Ledge Grabbing / Mantling",
+      "author": "TheMrDemonized",
+      "version": "11",
+      "group": "Animations",
+      "download": {
+        "url": "https://www.moddb.com/addons/start/258889",
+        "page": "https://www.moddb.com/mods/stalker-anomaly/addons/modded-exes-ledge-grabbing-mantling",
+        "file": "Ledge_Grabbing.11.zip",
+        "size": 2581247,
+        "md5": "6d5cdf942487c015a5897bbe45d3d92e",
+        "sha256": "72d223ff8443b8824a1528f98d2c5fd275509b028b607bdd63df00f732c90a14"
+      },
+      "install": [
+        "Ledge Grabbing"
+      ],
+      "requires": [
+        "ledge-grabbing-libs",
+        "demonized-scripts",
+        "mcm"
+      ]
+    },
+    {
+      "id": "procedural-movement-animations",
+      "name": "Procedural Movement Animations",
+      "author": "party_50",
+      "version": "4",
+      "group": "Animations",
+      "download": {
+        "url": "https://www.moddb.com/addons/start/290539",
+        "page": "https://www.moddb.com/mods/stalker-anomaly/addons/procedural-movement-animations",
+        "file": "procedural-movement-animations.4.zip",
+        "size": 18838,
+        "md5": "bf4773afff2f9af8db5c1e7b5996b398",
+        "sha256": "c947db1db8e449c7a71e57375ed99b15428ad966a5f0b3c5e2da8f4d59a34a51"
+      },
+      "install": [
+        ""
+      ],
+      "optional": true
+    },
+    {
+      "id": "crooks-faction-identification",
+      "name": "Crook's Faction Identification UI",
+      "author": "Grokitach",
+      "version": "1.2.2",
+      "group": "UI",
+      "download": {
+        "url": "https://www.moddb.com/addons/start/223408",
+        "page": "https://www.moddb.com/mods/stalker-anomaly/addons/crooks-faction-identification-ui",
+        "file": "1.2.2_Crooks_Faction_Identification_UI.zip",
+        "size": 55393,
+        "md5": "4269077fc3021646179af3fbb080b28c",
+        "sha256": "a56439ae502e6e97be81d4582cb399902b6ada7bd117cdcf89b97f4145db7a79"
+      },
+      "install": [
+        "00. Crook's Faction Identification UI",
+        "OPT01. Small Patches Display"
+      ]
+    },
+    {
+      "id": "inventory-antifreeze",
+      "name": "Inventory Antifreeze",
+      "author": "TheMrDemonized",
+      "version": "9",
+      "group": "UI",
+      "download": {
+        "url": "https://www.moddb.com/addons/start/305770",
+        "page": "https://www.moddb.com/mods/stalker-anomaly/addons/inventory-antifreeze",
+        "file": "Inventory_Antifreeze.9.zip",
+        "size": 301264,
+        "md5": "d2934e7193d99006f2d1814aed9f46cc",
+        "sha256": "e7921610f8f807a687192d0f090d5d88f6e842e0b827c2a570626f6bac7c23cf"
+      },
+      "install": [
+        "Inventory Antifreeze"
+      ]
+    },
+    {
+      "id": "item-sources-in-details",
+      "name": "Item Sources In Details",
+      "author": "SaloEater",
+      "group": "UI",
+      "download": {
+        "url": "https://www.moddb.com/addons/start/301034",
+        "page": "https://www.moddb.com/mods/stalker-anomaly/addons/item-sources-in-details",
+        "file": "Item_Sources_In_Details.7z",
+        "size": 2406,
+        "md5": "25a8dbbf3264169ae3a3f71bda743262",
+        "sha256": "b0676e2973f2f4f26e2fdc2d7177fdc3fc1366c06a62e68d8041ab38b8e2f3f6"
+      },
+      "install": [
+        ""
+      ]
+    },
+    {
+      "id": "itheon-pda-taskboard",
+      "name": "iTheon's PDA Taskboard",
+      "author": "iTheon",
+      "version": "13",
+      "group": "UI",
+      "download": {
+        "url": "https://www.moddb.com/addons/start/245451",
+        "page": "https://www.moddb.com/mods/stalker-anomaly/addons/itheons-pda-taskboard",
+        "file": "iTheon_PDA_Taskboard.13.7z",
+        "size": 19275,
+        "md5": "d5bb2fd88b27edbaa2f52ee1f1d65ac9",
+        "sha256": "b0d98458b2ba3ee0990dd4ec10f67ca3d67d5df2197656d182eab6dc0adbc10a"
+      },
+      "install": [
+        "iTheon PDA Taskboard"
+      ]
+    },
+    {
+      "id": "nitpicker-modpack",
+      "name": "Nitpicker's Modpack",
+      "author": "Ishmaeel",
+      "version": "2024.10.13",
+      "group": "Gameplay",
+      "download": {
+        "url": "https://www.moddb.com/addons/start/218608",
+        "page": "https://www.moddb.com/mods/stalker-anomaly/addons/nitpickermodpack",
+        "file": "NitpickerModpack.2024.10.13.zip",
+        "size": 468290,
+        "md5": "b317243f714f881dea4e79394a9a6105",
+        "sha256": "7bd24326728071ea2dedd27ea10561f077bedb2e0026f32e50ee04bcb1be6156"
+      },
+      "install": [
+        "BoltBeGone",
+        "BoltManager",
+        "CrashesToRiches",
+        "FastTransfer",
+        "GeigerHush",
+        "KeepBolts",
+        "KnifePistol",
+        "NoInventoryCloseDisassembly",
+        "ReadWatch",
+        "SkinningWithSpace",
+        "StatsDisplay",
+        "TotalWeights",
+        "UnloadAll"
+      ]
+    },
+    {
+      "id": "groks-craft-and-repair-overhaul",
+      "name": "Grok's Craft and Repair Overhaul",
+      "author": "Grokitach",
+      "version": "1.2.0",
+      "group": "Gameplay",
+      "download": {
+        "url": "https://www.moddb.com/addons/start/200532",
+        "page": "https://www.moddb.com/mods/stalker-anomaly/addons/groks-craft-and-repair-overhaul",
+        "file": "1.2.0_Groks_Craft_and_Repair_Overhaul.zip",
+        "size": 96181,
+        "md5": "013503f8dc9ee9226c228aaa5245b33d",
+        "sha256": "57e727bd9b3f890abaa46bf6392773453ca83ed03f02ffdd63ccfc22c892b441"
+      },
+      "install": [
+        "[1.2.0] Grok's Craft and Repair Overhaul/Grok's Craft and Repair Overhaul - Modular/GCRO - No recipes",
+        "[1.2.0] Grok's Craft and Repair Overhaul/Grok's Craft and Repair Overhaul - Modular/GCRO - Toolkits usable as workbench by 1917 and Michiko"
+      ]
+    },
+    {
+      "id": "silicon-apple-base",
+      "name": "Base pack",
+      "author": "stalker-anomaly-silicon-apple",
+      "version": "1",
+      "group": "Core",
+      "description": "Everything else the reference setup has on top of the mods above: Polish voices, weapon textures and sounds from bundled packs, and the file versions that win in the reference load order.",
+      "download": {
+        "url": "https://github.com/Premium00/stalker-anomaly-silicon-apple/releases/download/base-1/silicon-apple-base.7z",
+        "file": "silicon-apple-base.7z",
+        "size": 1131299385,
+        "md5": "df572bd2c1b0e683eae05762e84a48fe",
+        "sha256": "565d1e2d94fbb90b196d6e424692db42b4c9c09fc4639d01158b9f0de9b0eadf"
+      },
+      "install": [
+        ""
+      ]
+    }
+  ],
+  "fixes": {
+    "id": "zz-silicon-apple-fixes",
+    "name": "Mac fixes",
+    "path": "modpack/fixes",
+    "files": [
+      "fixes.json",
+      "gamedata/configs/mod_system_zz_mac_vanilla_stalker_vision.ltx",
+      "patches/beefs_nvgs_night_vision.h.diff",
+      "patches/beefs_nvgs_nightvision_gen_1.ps.diff",
+      "patches/beefs_nvgs_nightvision_gen_2.ps.diff",
+      "patches/beefs_nvgs_nightvision_gen_3.ps.diff",
+      "patches/sss_pp_blur.ps.diff",
+      "patches/utjan_mag_check.diff",
+      "settings/user.ltx",
+      "settings/axr_options.ltx"
+    ]
+  }
+}

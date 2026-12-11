@@ -1,0 +1,297 @@
+import Foundation
+import AppKit
+import Combine
+
+/// What the modpack install left behind: which archive each mod came from, to see updates.
+struct InstalledPack: Codable {
+    var version: String
+    var mods: [String: String] // id -> archive file name
+    /// Mods the user switched off. New mods of a later modpack version start switched on.
+    var declined: [String]? = nil
+}
+
+@MainActor
+final class AppModel: ObservableObject {
+    enum Busy: Equatable { case idle, working(String) }
+
+    @Published var manifest: Manifest?
+    @Published var manifestSource: URL?
+    @Published var gameState: GameData.State = .missing
+    @Published var busy: Busy = .idle
+    @Published var progress: Double = 0
+    @Published var step = ""
+    @Published var logLines: [String] = []
+    @Published var errorText: String?
+    @Published var installed: [String: Bool] = [:]   // id -> enabled
+    @Published var wanted: Set<String> = []          // mods ticked for install
+    @Published var useMods = true
+    /// Keep the recommended (tested, stable) graphics and MCM settings: applied before each modded start.
+    @Published var recommendedSettings = UserDefaults.standard.object(forKey: "recommendedSettings") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(recommendedSettings, forKey: "recommendedSettings") }
+    }
+    @Published var running = false
+    @Published var freeBytes: Int64 = 0
+
+    let paths = Paths.standard
+    let downloader = Downloader()
+    private var game: Process?
+    private var forward: Any?
+
+    init() {
+        // Redraw when the downloader's state changes (its web view sheet).
+        forward = downloader.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+    }
+
+    var installer: Installer { Installer(paths: paths, log: { [weak self] l in Task { @MainActor in self?.log(l) } }) }
+    var hasEngine: Bool { Paths.engineExecutable != nil }
+    var gameReady: Bool { gameState == .ok }
+    var installedPack: InstalledPack? {
+        (try? Data(contentsOf: paths.installedPack)).flatMap { try? JSONDecoder().decode(InstalledPack.self, from: $0) }
+    }
+    var modpackInstalled: Bool { installedPack != nil }
+    var modpackUpdate: Bool {
+        guard let m = manifest, let pack = installedPack else { return false }
+        return m.modpack.version != pack.version || m.mods.contains { wanted.contains($0.id) && pack.mods[$0.id] != $0.download.file }
+    }
+
+    func start() async {
+        try? paths.ensure()
+        refresh()
+        if let (m, src) = await ManifestSource.load() {
+            manifest = m
+            manifestSource = src
+            let pack = installedPack
+            let declined = Set(pack?.declined ?? [])
+            wanted = Set(m.mods.filter { mod in
+                guard available(mod, in: m) else { return false }
+                if pack?.mods[mod.id] != nil { return true }
+                return !declined.contains(mod.id) && !(mod.defaultOff ?? false)
+            }.map(\.id))
+        } else {
+            errorText = "The modpack definition could not be loaded."
+        }
+    }
+
+    /// A mod can be installed when everything it requires is in the modpack.
+    func available(_ mod: Manifest.Mod, in m: Manifest) -> Bool {
+        (mod.requires ?? []).allSatisfy { id in m.mods.contains { $0.id == id } }
+    }
+
+    /// Ticks or unticks a mod. Unticking also unticks the mods that need it; ticking also ticks what it needs.
+    /// Mods switched off only because a mod they need was switched off: they come back with it.
+    private var droppedWith: [String: Set<String>] = [:]
+
+    func toggle(_ mod: Manifest.Mod) {
+        guard let m = manifest else { return }
+        if wanted.contains(mod.id) {
+            wanted.remove(mod.id)
+            var dropped: Set<String> = []
+            var queue = m.mods.filter { ($0.requires ?? []).contains(mod.id) }.map(\.id)
+            while let id = queue.popLast() {
+                guard wanted.remove(id) != nil else { continue }
+                dropped.insert(id)
+                queue += m.mods.filter { ($0.requires ?? []).contains(id) }.map(\.id)
+            }
+            if !dropped.isEmpty { droppedWith[mod.id] = dropped }
+        } else {
+            var queue = [mod.id] + Array(droppedWith.removeValue(forKey: mod.id) ?? [])
+            while let id = queue.popLast() {
+                guard wanted.insert(id).inserted else { continue }
+                queue += m.mods.first { $0.id == id }?.requires ?? []
+            }
+        }
+    }
+
+    /// Names of the mods in the pack that need `mod`.
+    func dependents(of mod: Manifest.Mod, in m: Manifest) -> [String] {
+        m.mods.filter { ($0.requires ?? []).contains(mod.id) }.map(\.name)
+    }
+
+    func refresh() {
+        gameState = GameData.check(paths.game)
+        installed = installer.readModList()
+        let values = try? paths.root.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        freeBytes = values?.volumeAvailableCapacityForImportantUsage ?? 0
+    }
+
+    func log(_ line: String) {
+        logLines.append(line)
+        if logLines.count > 500 { logLines.removeFirst(logLines.count - 500) }
+        if let data = (line + "\n").data(using: .utf8) {
+            let url = paths.logs.appendingPathComponent("launcher.log")
+            if let h = try? FileHandle(forWritingTo: url) { h.seekToEndOfFile(); h.write(data); try? h.close() }
+            else { try? data.write(to: url) }
+        }
+    }
+
+    private func run(_ title: String, _ body: @escaping () async throws -> Void) {
+        guard busy == .idle else { return }
+        busy = .working(title)
+        errorText = nil
+        progress = 0
+        Task {
+            do { try await body() } catch {
+                errorText = error.localizedDescription
+                log("Error: \(error.localizedDescription)")
+            }
+            busy = .idle
+            step = ""
+            refresh()
+        }
+    }
+
+    // MARK: game
+
+    func downloadGame() {
+        guard let m = manifest else { return }
+        run("Installing \(m.game.name)") { [self] in
+            step = "Downloading \(m.game.download.file) from ModDB"
+            log(step)
+            let archive = try await downloader.fetch(m.game.download, into: paths.downloads) { p in
+                Task { @MainActor in self.progress = p * 0.5 }
+            }
+            step = "Checking the download"
+            try Hashing.verify(archive, against: m.game.download)
+            step = "Unpacking the game (about 17 GB)"
+            try await installer.installGame(from: archive) { p in Task { @MainActor in self.progress = 0.5 + p * 0.5 } }
+            try? FileManager.default.removeItem(at: archive)
+            log("\(m.game.name) installed")
+        }
+    }
+
+    /// The user already has Anomaly 1.5.3: an archive or an unpacked folder.
+    func useExistingGame() {
+        let panel = NSOpenPanel()
+        panel.message = "Choose the Anomaly 1.5.3 folder, or the Anomaly-1.5.3-Full archive"
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = true
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        run("Installing Anomaly 1.5.3") { [self] in
+            var isDir: ObjCBool = false
+            FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
+            if isDir.boolValue {
+                guard let root = GameData.findRoot(in: url) ?? (GameData.check(url) == .ok ? url : nil) else {
+                    throw LauncherError.message("No Anomaly 1.5.3 game folder found there.")
+                }
+                step = "Copying the game files"
+                try installer.adoptGameFolder(root, move: false)
+            } else {
+                step = "Unpacking \(url.lastPathComponent)"
+                try await installer.installGame(from: url) { p in Task { @MainActor in self.progress = p } }
+            }
+            log("Anomaly 1.5.3 installed")
+        }
+    }
+
+    // MARK: modpack
+
+    func installModpack() {
+        guard let m = manifest else { return }
+        run("Installing the \(m.modpack.name) modpack") { [self] in
+            let selected = m.mods.filter { wanted.contains($0.id) && available($0, in: m) }
+            var pack = installedPack ?? InstalledPack(version: m.modpack.version, mods: [:])
+            for (i, mod) in selected.enumerated() {
+                let base = Double(i) / Double(selected.count + 1)
+                let span = 1.0 / Double(selected.count + 1)
+                if pack.mods[mod.id] == mod.download.file && installer.isInstalled(mod.id) { continue }
+                step = "\(i + 1)/\(selected.count): \(mod.name), downloading"
+                log(step)
+                let archive = try await downloader.fetch(mod.download, into: paths.downloads) { p in
+                    Task { @MainActor in self.progress = base + span * 0.5 * p }
+                }
+                try Hashing.verify(archive, against: mod.download)
+                step = "\(i + 1)/\(selected.count): \(mod.name), installing"
+                try await installer.installMod(mod, archive: archive) { p in
+                    Task { @MainActor in self.progress = base + span * (0.5 + 0.5 * p) }
+                }
+                try? FileManager.default.removeItem(at: archive)
+                pack.mods[mod.id] = mod.download.file
+                try installer.writeJSON(pack, to: paths.installedPack) // resume point
+            }
+            // Mods taken out of the selection or the manifest are switched off, not deleted.
+            for id in pack.mods.keys where !selected.contains(where: { $0.id == id }) { pack.mods[id] = nil }
+
+            if let fixes = m.fixes {
+                step = "Applying Mac fixes"
+                let source = try await fetchFixes(fixes)
+                try FixesInstaller(paths: paths, log: { [weak self] l in Task { @MainActor in self?.log(l) } })
+                    .install(fixes, from: source)
+                try RecommendedSettings(paths: paths, log: { [weak self] l in Task { @MainActor in self?.log(l) } })
+                    .installIfMissing(from: source)
+            }
+            var order = m.mods.map(\.id)
+            var enabled = Set(selected.map(\.id))
+            if let f = m.fixes { order.append(f.id); enabled.insert(f.id) }
+            try installer.writeModList(order: order.filter { installer.isInstalled($0) }, enabled: enabled)
+            pack.version = m.modpack.version
+            pack.declined = m.mods.filter { available($0, in: m) && !wanted.contains($0.id) }.map(\.id)
+            try installer.writeJSON(pack, to: paths.installedPack)
+            progress = 1
+            log("Modpack ready: \(selected.count) mods")
+        }
+    }
+
+    /// The fixes folder: next to a local manifest, inside the app, or file by file from GitHub.
+    private func fetchFixes(_ fixes: Manifest.Fixes) async throws -> URL {
+        let fm = FileManager.default
+        if let src = manifestSource, src.isFileURL {
+            let repoRoot = src.deletingLastPathComponent().deletingLastPathComponent()
+            let local = repoRoot.appendingPathComponent(fixes.path)
+            if fm.fileExists(atPath: local.path) { return local }
+            let bundled = Paths.bundleResources.appendingPathComponent("fixes")
+            if fm.fileExists(atPath: bundled.path) { return bundled }
+        }
+        let dest = paths.downloads.appendingPathComponent("fixes")
+        try? fm.removeItem(at: dest)
+        let base = ManifestSource.remote.deletingLastPathComponent().deletingLastPathComponent()
+        for file in fixes.files {
+            let url = base.appendingPathComponent(fixes.path).appendingPathComponent(file)
+            let (data, response) = try await URLSession.shared.data(from: url)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw LauncherError.message("Could not fetch fix \(file).") }
+            let out = dest.appendingPathComponent(file)
+            try fm.createDirectory(at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: out)
+        }
+        return dest
+    }
+
+    // MARK: play
+
+    func play() {
+        let modded = useMods && modpackInstalled
+        if modded && recommendedSettings, let fixes = manifest?.fixes {
+            Task { @MainActor in
+                do {
+                    let source = try await fetchFixes(fixes)
+                    try RecommendedSettings(paths: paths, log: { [weak self] l in Task { @MainActor in self?.log(l) } })
+                        .apply(from: source)
+                } catch {
+                    log("Recommended settings not applied: \(error.localizedDescription)")
+                }
+                start(modded: modded)
+            }
+        } else {
+            start(modded: modded)
+        }
+    }
+
+    private func start(modded: Bool) {
+        do {
+            let p = try GameRunner.play(paths: paths, modded: modded)
+            game = p
+            running = true
+            log("Game started")
+            p.terminationHandler = { [weak self] proc in
+                Task { @MainActor in
+                    self?.running = false
+                    self?.log("Game exited (\(proc.terminationStatus))")
+                }
+            }
+        } catch {
+            errorText = error.localizedDescription
+        }
+    }
+
+    func openFolder(_ url: URL) { NSWorkspace.shared.open(url) }
+}

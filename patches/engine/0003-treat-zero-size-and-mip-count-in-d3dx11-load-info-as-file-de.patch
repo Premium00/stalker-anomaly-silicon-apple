@@ -1,0 +1,41 @@
+Apple: treat zero size and mip count in D3DX11 load info as file defaults
+
+The engine's bump-map fallback (ed_dummy_bump) loads with a zeroed image
+info, so the texture was created as 0x0 and the load was fatal.
+
+diff --git a/src/Platform/MetalD3D11/src/mtl_d3dx11.mm b/src/Platform/MetalD3D11/src/mtl_d3dx11.mm
+index fb0fab6a..858be845 100644
+--- a/src/Platform/MetalD3D11/src/mtl_d3dx11.mm
++++ b/src/Platform/MetalD3D11/src/mtl_d3dx11.mm
+@@ -232,6 +232,9 @@ HRESULT D3DX11CreateTextureFromMemory(ID3D11Device* pDevice, LPCVOID pSrcData, S
+     if (pLoad)
+         li = *pLoad;
+     auto def = [](UINT v, UINT fallback) { return v == D3DX11_DEFAULT ? fallback : v; };
++    // D3DX also reads 0 as "from the file" for sizes and mip count: the engine's bump fallback passes a zeroed
++    // image info (ed_dummy_bump on levels whose detail textures lack a bump map).
++    auto defSize = [](UINT v, UINT fallback) { return (v == D3DX11_DEFAULT || v == 0) ? fallback : v; };
+ 
+     // D3DX clamps FirstMipLevel to the smallest level the file has: the engine asks to skip levels (texture LOD) of
+     // textures that carry a single one.
+@@ -239,9 +242,9 @@ HRESULT D3DX11CreateTextureFromMemory(ID3D11Device* pDevice, LPCVOID pSrcData, S
+     const UINT srcW = std::max<UINT>(d.info.Width >> first, 1);
+     const UINT srcH = std::max<UINT>(d.info.Height >> first, 1);
+     const UINT srcD = std::max<UINT>(d.info.Depth >> first, 1);
+-    const UINT w = std::min(def(li.Width, srcW), srcW);
+-    const UINT h = std::min(def(li.Height, srcH), srcH);
+-    UINT mips = def(li.MipLevels, d.info.MipLevels - first);
++    const UINT w = std::min(defSize(li.Width, srcW), srcW);
++    const UINT h = std::min(defSize(li.Height, srcH), srcH);
++    UINT mips = defSize(li.MipLevels, d.info.MipLevels - first);
+     mips = std::max<UINT>(1, std::min(mips, d.info.MipLevels - first));
+     const D3D11_USAGE usage = li.Usage == (D3D11_USAGE)D3DX11_DEFAULT ? D3D11_USAGE_DEFAULT : li.Usage;
+     const UINT bind = def(li.BindFlags, usage == D3D11_USAGE_STAGING ? 0 : D3D11_BIND_SHADER_RESOURCE);
+@@ -296,7 +299,7 @@ HRESULT D3DX11CreateTextureFromMemory(ID3D11Device* pDevice, LPCVOID pSrcData, S
+     HRESULT hr;
+     if (volume)
+     {
+-        D3D11_TEXTURE3D_DESC td{w, h, std::min(def(li.Depth, srcD), srcD), mips, fmt, usage, bind, cpu, misc};
++        D3D11_TEXTURE3D_DESC td{w, h, std::min(defSize(li.Depth, srcD), srcD), mips, fmt, usage, bind, cpu, misc};
+         ID3D11Texture3D* t = nullptr;
+         hr = pDevice->CreateTexture3D(&td, init.data(), &t);
+         *ppTexture = t;

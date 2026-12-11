@@ -1,0 +1,61 @@
+Keep a visible light visible through two failed occlusion tests in a row
+
+On Metal a test now and then reads 0 fragments for a light in plain view (one or two in a row),
+which blinked one face of lamps and campfires black.
+
+diff --git a/src/Layers/xrRender/light.cpp b/src/Layers/xrRender/light.cpp
+index 2f4f7078..38785a53 100644
+--- a/src/Layers/xrRender/light.cpp
++++ b/src/Layers/xrRender/light.cpp
+@@ -41,6 +41,7 @@ light::light(void) : ISpatial(g_SpatialSpace)
+ 	vis.query_order = 0;
+ 	vis.visible = true;
+ 	vis.pending = false;
++	vis.missed = 0;
+ #endif // (RENDER==R_R2) || (RENDER==R_R3) || (RENDER==R_R4)
+ }
+ 
+diff --git a/src/Layers/xrRender/light.h b/src/Layers/xrRender/light.h
+index dc8a077c..381b7b40 100644
+--- a/src/Layers/xrRender/light.h
++++ b/src/Layers/xrRender/light.h
+@@ -82,6 +82,7 @@ public:
+ 		u32			query_order;	// order of occlusion query
+ 		bool		visible;		// visible/invisible
+ 		bool		pending;		// test is still pending
++		u8			missed;			// failed tests in a row of a light still treated as visible
+ 		u16			smap_ID;
+ 		float		distance;
+ 	}				vis;
+diff --git a/src/Layers/xrRenderPC_R4/light_vis.cpp b/src/Layers/xrRenderPC_R4/light_vis.cpp
+index a8f83f1a..a2c327f3 100644
+--- a/src/Layers/xrRenderPC_R4/light_vis.cpp
++++ b/src/Layers/xrRenderPC_R4/light_vis.cpp
+@@ -45,6 +45,7 @@ void light::vis_prepare()
+ 		// small error
+ 		vis.visible = true;
+ 		vis.pending = false;
++		vis.missed = 0;
+ 		vis.frame2test = frame + ::Random.randI(delay_small_min, delay_small_max);
+ 		return;
+ 	}
+@@ -81,7 +82,18 @@ void light::vis_update()
+ 	u32 frame = Device.dwFrame;
+ 	u64 fragments = RImplementation.occq_get(vis.query_id);
+ 
+-	vis.visible = (fragments > cullfragments);
++	const bool passed = fragments > cullfragments;
++	// a visible light is hidden only after three failed tests in a row: on Metal a test now and then reads 0
++	// fragments for a light in plain view (one or two in a row), which blinked one face of lamps and campfires black
++	if (!passed && vis.visible && vis.missed < 2)
++	{
++		vis.missed++;
++		vis.pending = false;
++		vis.frame2test = frame + 1;
++		return;
++	}
++	vis.missed = 0;
++	vis.visible = passed;
+ 	vis.pending = false;
+ 	if (vis.visible)
+ 	{

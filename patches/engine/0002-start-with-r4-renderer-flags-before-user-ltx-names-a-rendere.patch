@@ -1,0 +1,26 @@
+Apple: start with R4 renderer flags before user.ltx names a renderer
+
+On a first start without user.ltx, r2_advanced_pp stayed FALSE, so
+rt_Generic_2 was never created and the SSS volumetric blur pass crashed
+on it. R4 is the only renderer on Apple, so default to its flags.
+
+diff --git a/src/xrEngine/xr_ioc_cmd.cpp b/src/xrEngine/xr_ioc_cmd.cpp
+index b4863187..587274ce 100644
+--- a/src/xrEngine/xr_ioc_cmd.cpp
++++ b/src/xrEngine/xr_ioc_cmd.cpp
+@@ -705,8 +705,15 @@ virtual void Save (IWriter *F) {};
+ #endif
+ */
+ 
++#ifdef XR_PLATFORM_APPLE
++// R4 is the only renderer here; until a user.ltx names it (a first start has none) its flags must already hold, or
++// rt_Generic_2 is never created and the SSS volumetric pass dereferences it (SIGSEGV in phase_ssfx_volumetric_blur).
++ENGINE_API BOOL r2_sun_static = FALSE;
++ENGINE_API BOOL r2_advanced_pp = TRUE; // advanced post process and effects
++#else
+ ENGINE_API BOOL r2_sun_static = TRUE;
+ ENGINE_API BOOL r2_advanced_pp = FALSE; // advanced post process and effects
++#endif
+ 
+ u32 renderer_value = 3;
+ 

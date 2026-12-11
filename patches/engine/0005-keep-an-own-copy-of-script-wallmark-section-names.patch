@@ -1,0 +1,44 @@
+Keep an own copy of script wallmark section names
+
+ScriptWallmarksArray kept the section name as the raw pointer it was
+given, which is a Lua string. Once the GC freed it, FindSection compared
+against freed memory and crashed in PlaceSkeletonWallmark.
+
+diff --git a/src/xrGame/script_wallmarks_manager.cpp b/src/xrGame/script_wallmarks_manager.cpp
+index fdc67d55..77d091e0 100644
+--- a/src/xrGame/script_wallmarks_manager.cpp
++++ b/src/xrGame/script_wallmarks_manager.cpp
+@@ -10,9 +10,9 @@ ScriptWallmarksArray::ScriptWallmarksArray(LPCSTR section)
+ 	m_wallmarks = xr_new<FactoryPtr<IWallMarkArray>>();
+ 	m_section = section;
+ 
+-	R_ASSERT2(pSettings->section_exist(section), make_string("[ScriptWallmarksManager] Can't find section '%s'", m_section));
++	R_ASSERT2(pSettings->section_exist(m_section), make_string("[ScriptWallmarksManager] Can't find section '%s'", m_section.c_str()));
+ 	LPCSTR wallmarks_string = READ_IF_EXISTS(pSettings, r_string, m_section, "wallmarks", nullptr);
+-	R_ASSERT2(wallmarks_string, make_string("[ScriptWallmarksManager] Can't find 'wallmarks' in section '%s'", m_section));
++	R_ASSERT2(wallmarks_string, make_string("[ScriptWallmarksManager] Can't find 'wallmarks' in section '%s'", m_section.c_str()));
+ 
+ 	string256 tmp;
+ 	int cnt = _GetItemCount(wallmarks_string);
+@@ -36,7 +36,7 @@ IWallMarkArray* ScriptWallmarksManager::FindSection(LPCSTR section)
+ {
+ 	for (auto i : m_script_wallmarks)
+ 	{
+-		if (!xr_strcmp(i->m_section, section))
++		if (!xr_strcmp(i->m_section.c_str(), section))
+ 			return &**i->m_wallmarks;
+ 	}
+ 
+diff --git a/src/xrGame/script_wallmarks_manager.h b/src/xrGame/script_wallmarks_manager.h
+index 51d7665d..a2647057 100644
+--- a/src/xrGame/script_wallmarks_manager.h
++++ b/src/xrGame/script_wallmarks_manager.h
+@@ -5,7 +5,7 @@
+ struct ScriptWallmarksArray
+ {
+ 	FactoryPtr<IWallMarkArray>* m_wallmarks;
+-	LPCSTR m_section;
++	shared_str m_section; // own copy: the caller's string is a Lua string that the GC may free
+ 
+ 	ScriptWallmarksArray(LPCSTR section);
+ };

@@ -1,0 +1,66 @@
+Apple: tolerate missing motion files and foreign Lua bytecode in saves
+
+A missing .omf named by an addon model is logged and skipped instead of
+ending the game. A function stored in a save by another Lua VM (LuaJIT 2.0
+on Windows) is replaced by a no-op so Windows saves can load.
+
+diff --git a/src/3rd party/lua-extensions/lmarshal.c b/src/3rd party/lua-extensions/lmarshal.c
+index 326e211e..652a286c 100644
+--- a/src/3rd party/lua-extensions/lmarshal.c	
++++ b/src/3rd party/lua-extensions/lmarshal.c	
+@@ -29,6 +29,7 @@
+ * OTHER DEALINGS IN THE SOFTWARE.
+ */
+ 
++#include <stdio.h>
+ #include <stdlib.h>
+ #include <string.h>
+ #include <stdint.h>
+@@ -382,7 +383,26 @@ static void mar_decode_value
+             /* A function is kept as the bytecode of the VM that wrote it (LuaJIT 2.0, LuaJIT 2.1 GC64, Lua 5.1 are three formats):
+                another VM refuses it. Raise that as an error; going on with the message where the function should be crashed. */
+             if (lua_load(L, (lua_Reader)buf_read, &dec_buf, "=marshal") != 0)
++            {
++#if defined(__APPLE__)
++                /* Saves from the Windows game (LuaJIT 2.0) can hold functions that addons stored in their save data.
++                   Load a no-op function in their place so the save still loads; its upvalues are read and dropped. */
++                fprintf(stderr, "! marshal: a function written by another Lua VM was replaced by a no-op (%s)\n", lua_tostring(L, -1));
++                lua_pop(L, 1);
++                luaL_loadstring(L, "return nil");
++                mar_incr_ptr(l);
++                lua_pushvalue(L, -1);
++                lua_rawseti(L, SEEN_IDX, (*idx)++);
++                mar_next_len(l, uint32_t);
++                lua_newtable(L);
++                mar_decode_table(L, *p, l, idx);
++                lua_pop(L, 1);
++                mar_incr_ptr(l);
++                break;
++#else
+                 luaL_error(L, "marshal: cannot load a function written by another Lua VM (%s)", lua_tostring(L, -1));
++#endif
++            }
+             mar_incr_ptr(l);
+ 
+             lua_pushvalue(L, -1);
+diff --git a/src/Layers/xrRender/SkeletonAnimated.cpp b/src/Layers/xrRender/SkeletonAnimated.cpp
+index 7066940e..3be51a02 100644
+--- a/src/Layers/xrRender/SkeletonAnimated.cpp
++++ b/src/Layers/xrRender/SkeletonAnimated.cpp
+@@ -784,7 +784,16 @@ void CKinematicsAnimated::Load(const char* N, IReader* data, u32 dwFlags)
+ 		if (!FS.exist(fn, "$level$", _path))
+ 		{
+ 			if (!FS.exist(fn, "$game_meshes$", _path))
++			{
++#if defined(XR_PLATFORM_APPLE)
++				// Addon models often name a motion file their pack does not ship. Skip it like an incompatible one
++				// (below) instead of ending the game: the model loads without those animations.
++				Msg("! error in model [%s]. Can't find motion file '%s', section '%s'. Skipped.", N, _path, current_player_hud_sect.c_str());
++				return;
++#else
+ 				Debug.fatal(DEBUG_INFO, "Can't find motion file '%s'\nsection '%s'\nmodel '%s'", _path, current_player_hud_sect.c_str(), N);
++#endif
++			}
+ 		}
+ 
+ 		// Check compatibility

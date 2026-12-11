@@ -1,0 +1,199 @@
+Apple: read occlusion query results without stalling on the GPU
+
+Metal resolves query data only when the whole command buffer completes,
+so busy-waiting in occq_get stalled the main thread for up to 17% of the
+frame. Light and shadow-map visibility tests now poll occq_ready and keep
+the previous result until the GPU has the answer.
+
+diff --git a/src/Layers/xrRender/light.cpp b/src/Layers/xrRender/light.cpp
+index 7f74a62c..2f4f7078 100644
+--- a/src/Layers/xrRender/light.cpp
++++ b/src/Layers/xrRender/light.cpp
+@@ -51,6 +51,10 @@ light::~light()
+ #endif // (RENDER==R_R2) || (RENDER==R_R3) || (RENDER==R_R4)
+ 	set_active(false);
+ 
++#if (RENDER==R_R4)
++	if (vis.pending) RImplementation.occq_get(vis.query_id); // release a test still in flight
++#endif
++
+ 	// remove from Lights_LastFrame
+ #if (RENDER==R_R2) || (RENDER==R_R3) || (RENDER==R_R4)
+ 	for (u32 it = 0; it < RImplementation.Lights_LastFrame.size(); it++)
+diff --git a/src/Layers/xrRender/r__occlusion.cpp b/src/Layers/xrRender/r__occlusion.cpp
+index 1fc7d192..88051c5a 100644
+--- a/src/Layers/xrRender/r__occlusion.cpp
++++ b/src/Layers/xrRender/r__occlusion.cpp
+@@ -94,6 +94,13 @@ void R_occlusion::occq_end(u32& ID)
+ 	CHK_DX(EndQuery(used[ID].Q));
+ }
+ 
++bool R_occlusion::occq_ready(u32 ID)
++{
++	if (!enabled || ID == iInvalidHandle || ID >= used.size() || !used[ID].Q) return true;
++	occq_result fragments = 0;
++	return GetData(used[ID].Q, &fragments, sizeof(fragments)) != S_FALSE;
++}
++
+ R_occlusion::occq_result R_occlusion::occq_get(u32& ID)
+ {
+ 	if (!enabled) return 0xffffffff;
+diff --git a/src/Layers/xrRender/r__occlusion.h b/src/Layers/xrRender/r__occlusion.h
+index 036ed604..9b09b5c7 100644
+--- a/src/Layers/xrRender/r__occlusion.h
++++ b/src/Layers/xrRender/r__occlusion.h
+@@ -42,4 +42,5 @@ public:
+ 	u32 occq_begin(u32& ID); // returns 'order'
+ 	void occq_end(u32& ID);
+ 	occq_result occq_get(u32& ID);
++	bool occq_ready(u32 ID); // true if occq_get would not wait for the GPU
+ };
+diff --git a/src/Layers/xrRenderPC_R4/light_smapvis.cpp b/src/Layers/xrRenderPC_R4/light_smapvis.cpp
+index 5a25a987..dfcf8321 100644
+--- a/src/Layers/xrRenderPC_R4/light_smapvis.cpp
++++ b/src/Layers/xrRenderPC_R4/light_smapvis.cpp
+@@ -4,18 +4,20 @@
+ 
+ smapvis::smapvis()
+ {
++	testQ_pending = false;
+ 	invalidate();
+ 	frame_sleep = 0;
+ }
+ 
+ smapvis::~smapvis()
+ {
+-	flushoccq();
++	flushoccq(true);
+ 	invalidate();
+ }
+ 
+ void smapvis::invalidate()
+ {
++	if (testQ_pending) flushoccq(true);
+ 	state = state_counting;
+ 	testQ_V = 0;
+ 	frame_sleep = Device.dwFrame + ps_r__LightSleepFrames;
+@@ -31,6 +33,12 @@ void smapvis::begin()
+ 		// do nothing -> we just prepare for testing process
+ 		break;
+ 	case state_working:
++		if (testQ_pending)
++		{
++			// the previous test is still in flight: only cull, no new test
++			mark();
++			break;
++		}
+ 		// mark already known to be invisible visuals, set breakpoint
+ 		testQ_V = 0;
+ 		testQ_id = 0;
+@@ -66,7 +74,7 @@ void smapvis::end()
+ 	case state_working:
+ 		// feedback should be called at this time -> clear feedback
+ 		// issue query
+-		if (testQ_V)
++		if (!testQ_pending && testQ_V)
+ 		{
+ 			RImplementation.occq_begin(testQ_id);
+ 			RImplementation.marker += 1;
+@@ -74,6 +82,7 @@ void smapvis::end()
+ 			RImplementation.r_dsgraph_render_graph(0);
+ 			RImplementation.occq_end(testQ_id);
+ 			testQ_frame = Device.dwFrame + 1; // get result on next frame
++			testQ_pending = true;
+ 		}
+ 		break;
+ 	case state_usingTC:
+@@ -82,12 +91,22 @@ void smapvis::end()
+ 	}
+ }
+ 
+-void smapvis::flushoccq()
++void smapvis::flushoccq(bool force)
+ {
+ 	// the tough part
+-	if (testQ_frame != Device.dwFrame) return;
+-	if ((state != state_working) || (!testQ_V)) return;
++	if (!testQ_pending) return;
++	if (!force)
++	{
++		if (Device.dwFrame < testQ_frame) return;
++		if (!RImplementation.occq_ready(testQ_id)) return; // not done on the GPU yet: try again next frame
++	}
++	testQ_pending = false;
+ 	u64 fragments = RImplementation.occq_get(testQ_id);
++	if ((state != state_working) || (!testQ_V))
++	{
++		testQ_V = 0;
++		return;
++	}
+ 	if (0 == fragments)
+ 	{
+ 		// this is invisible shadow-caster, register it
+@@ -112,8 +131,7 @@ void smapvis::flushoccq()
+ 
+ void smapvis::resetoccq()
+ {
+-	if (testQ_frame == (Device.dwFrame + 1)) testQ_frame--;
+-	flushoccq();
++	flushoccq(true);
+ }
+ 
+ void smapvis::mark()
+diff --git a/src/Layers/xrRenderPC_R4/light_smapvis.h b/src/Layers/xrRenderPC_R4/light_smapvis.h
+index 29bca1ce..15b6d5da 100644
+--- a/src/Layers/xrRenderPC_R4/light_smapvis.h
++++ b/src/Layers/xrRenderPC_R4/light_smapvis.h
+@@ -18,6 +18,7 @@ public:
+ 	dxRender_Visual* testQ_V;
+ 	u32 testQ_id;
+ 	u32 testQ_frame;
++	bool testQ_pending; // a query is issued and its result not read yet
+ public:
+ 	smapvis();
+ 	~smapvis();
+@@ -26,7 +27,9 @@ public:
+ 	void begin(); // should be called before 'marker++' and before graph-build
+ 	void end();
+ 	void mark();
+-	void flushoccq(); // should be called when no rendering of light is supposed
++	// should be called when no rendering of light is supposed; without force it does not wait for the GPU: a result that
++	// is not ready yet is read on a later frame (on Metal the previous frame is often still in flight)
++	void flushoccq(bool force = false);
+ 
+ 	void resetoccq();
+ 
+diff --git a/src/Layers/xrRenderPC_R4/light_vis.cpp b/src/Layers/xrRenderPC_R4/light_vis.cpp
+index d53e0811..a8f83f1a 100644
+--- a/src/Layers/xrRenderPC_R4/light_vis.cpp
++++ b/src/Layers/xrRenderPC_R4/light_vis.cpp
+@@ -18,6 +18,7 @@ void light::vis_prepare()
+ 	//		. perform testing				= ???,		pending
+ 
+ 	u32 frame = Device.dwFrame;
++	if (vis.pending) return; // the last test is still on the GPU: vis_update reads it when it is done
+ 	if (frame < vis.frame2test) return;
+ 
+ 	float safe_area = VIEWPORT_NEAR;
+@@ -73,6 +74,9 @@ void light::vis_update()
+ 	//		. shedule for 'next-frame' interval
+ 
+ 	if (!vis.pending) return;
++	// do not stall on the GPU (on Metal a query result arrives only with its whole command buffer): keep the last
++	// result and read this one on a later frame
++	if (!RImplementation.occq_ready(vis.query_id)) return;
+ 
+ 	u32 frame = Device.dwFrame;
+ 	u64 fragments = RImplementation.occq_get(vis.query_id);
+diff --git a/src/Layers/xrRenderPC_R4/r4.h b/src/Layers/xrRenderPC_R4/r4.h
+index 25c0ef2c..4864c89f 100644
+--- a/src/Layers/xrRenderPC_R4/r4.h
++++ b/src/Layers/xrRenderPC_R4/r4.h
+@@ -248,6 +248,7 @@ public:
+ 	IC u32 occq_begin(u32& ID) { return HWOCC.occq_begin(ID); }
+ 	IC void occq_end(u32& ID) { HWOCC.occq_end(ID); }
+ 	IC R_occlusion::occq_result occq_get(u32& ID) { return HWOCC.occq_get(ID); }
++	IC bool occq_ready(u32 ID) { return HWOCC.occq_ready(ID); }
+ 
+ 	ICF void apply_object(IRenderable* O)
+ 	{
