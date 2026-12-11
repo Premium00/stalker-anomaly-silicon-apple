@@ -70,6 +70,8 @@ SILICONAPPLE_ENGINE=$PWD/../engine/build/macos-arm64-release/src/Platform/App/an
 | `SILICONAPPLE_MANIFEST` | A local `manifest.json` instead of the one on GitHub; the fixes come from the folder next to it |
 | `SILICONAPPLE_ENGINE` | An engine binary instead of the one inside the app |
 | `SILICONAPPLE_NO_USER_DOWNLOADS` | Do not reuse matching archives from `~/Downloads` |
+| `SILICONAPPLE_VERSION` | Pretend to be this launcher version (to see the update banner) |
+| `SILICONAPPLE_NO_UPDATE_CHECK` | Do not look for a newer release |
 
 Command line modes, for testing without the window:
 
@@ -81,6 +83,7 @@ Command line modes, for testing without the window:
 | `--fetch <dir> <url>...` | Downloads files, ModDB pages included |
 | `--probe <page>...` | Prints a ModDB page's file name, size and MD5 as JSON |
 | `--snapshot <png> [--expand]` | Renders the launcher window to a PNG |
+| `--self-update` | Updates the app to the latest release, as the Update button does |
 
 ## Release
 

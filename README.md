@@ -34,6 +34,12 @@ Older versions: [Releases](https://github.com/Premium00/stalker-anomaly-silicon-
    - **Modpack** (optional): installs the mods below. Each one downloads from its author's page.
 4. Press **PLAY**.
 
+### Updates
+
+The launcher checks for a new version when it starts. When one is out, press **Update**: it downloads
+the new launcher and engine, swaps them in and restarts. Your game, mods, saves and settings stay as they
+are. If the app sits in a folder it cannot write to, it opens the release page instead.
+
 Requirements: a Mac with Apple Silicon (M1 or newer), macOS 14 or newer, about 50 GB of free space
 for the game, the modpack and the downloads while they install.
 

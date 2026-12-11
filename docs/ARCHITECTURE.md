@@ -12,6 +12,15 @@ stalker-anomaly-silicon-apple.app/
   Contents/Resources/licenses/
 ```
 
+## Updates
+
+At start the launcher asks the GitHub API for the latest release (`releases/latest`, so `base-N`
+releases made with `--latest=false` are never offered). When its tag is newer than the app's
+`CFBundleShortVersionString`, it shows an update banner. **Update** downloads
+`stalker-anomaly-silicon-apple.dmg`, checks it against the `.sha256` asset, copies the app out of the
+image next to the running one, and a small shell script swaps the two after the launcher quits, then
+opens the new version. There are no incremental patches: every update is the full latest release.
+
 ## The data folder
 
 Everything is written to `~/Library/Application Support/stalker-anomaly-silicon-apple/`:

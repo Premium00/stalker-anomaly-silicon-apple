@@ -34,12 +34,21 @@ final class AppModel: ObservableObject {
 
     let paths = Paths.standard
     let downloader = Downloader()
+    let updater = Updater()
     private var game: Process?
-    private var forward: Any?
+    private var forward: [AnyCancellable] = []
 
     init() {
-        // Redraw when the downloader's state changes (its web view sheet).
-        forward = downloader.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() }
+        // Redraw when the downloader (its web view sheet) or the updater changes.
+        forward = [
+            downloader.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
+            updater.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
+        ]
+    }
+
+    func installUpdate(_ release: Updater.Release) {
+        guard !running, busy == .idle else { return }
+        updater.install(release, paths: paths, log: { [weak self] l in Task { @MainActor in self?.log(l) } })
     }
 
     var installer: Installer { Installer(paths: paths, log: { [weak self] l in Task { @MainActor in self?.log(l) } }) }
@@ -57,6 +66,7 @@ final class AppModel: ObservableObject {
     func start() async {
         try? paths.ensure()
         refresh()
+        Task { await updater.check() }
         if let (m, src) = await ManifestSource.load() {
             manifest = m
             manifestSource = src

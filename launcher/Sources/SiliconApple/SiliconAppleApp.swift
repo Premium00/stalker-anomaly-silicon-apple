@@ -59,6 +59,11 @@ struct Main {
             }
             return
         }
+        if args.contains("--self-update") {
+            // Updates this app to the latest release without the window (also a test of the Update button).
+            Headless.selfUpdate()
+            return
+        }
         if let i = args.firstIndex(of: "--install") {
             // Headless modpack install for testing: `--install id1,id2` (or `all`).
             let ids = i + 1 < args.count ? args[i + 1] : "all"
@@ -121,6 +126,27 @@ enum Headless {
                 try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
                 print("wrote \(path)")
                 exit(0)
+            }
+            app.run()
+        }
+    }
+
+    nonisolated static func selfUpdate() {
+        MainActor.assumeIsolated {
+            let app = NSApplication.shared
+            app.setActivationPolicy(.accessory)
+            let updater = Updater()
+            objc_setAssociatedObject(app, "updater", updater, .OBJC_ASSOCIATION_RETAIN)
+            Task { @MainActor in
+                guard let current = Updater.currentVersion else { print("not a release build"); exit(2) }
+                await updater.check()
+                guard case .available(let release) = updater.state else { print("up to date (\(current))"); exit(0) }
+                print("updating \(current) -> \(release.version)")
+                updater.install(release, paths: Paths.standard, log: { print($0) })
+                while true {
+                    if case .failed(let message, _) = updater.state { print("ERROR:", message); exit(1) }
+                    try? await Task.sleep(nanoseconds: 300_000_000)
+                }
             }
             app.run()
         }

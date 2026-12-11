@@ -160,6 +160,7 @@ struct RootView: View {
                 Header()
                 ScrollView {
                     VStack(spacing: 14) {
+                        UpdateBanner()
                         if let error = model.errorText { ZoneAlert(text: error) }
                         if !model.hasEngine { ZoneAlert(text: "No game engine inside this build. Set SILICONAPPLE_ENGINE for development.") }
                         GameStep()
@@ -227,6 +228,9 @@ struct Header: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 4) {
+                if let v = Updater.currentVersion {
+                    Text("V\(v)").font(Theme.mono(10, .bold)).kerning(1.5).foregroundStyle(Theme.arc)
+                }
                 if let m = model.manifest {
                     Text("PACK \(m.modpack.version)").font(Theme.mono(10, .bold)).kerning(1.5).foregroundStyle(Theme.arc)
                 }
@@ -235,6 +239,60 @@ struct Header: View {
             }
         }
         .padding(.horizontal, 28).padding(.top, 34).padding(.bottom, 10)
+    }
+}
+
+/// "A new version is out": shown only when the latest GitHub release is newer than this launcher.
+struct UpdateBanner: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        switch model.updater.state {
+        case .idle:
+            EmptyView()
+        case .available(let release):
+            frame {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("UPDATE AVAILABLE · V\(release.version)").font(Theme.mono(12, .bold)).kerning(1.5).foregroundStyle(Theme.arc)
+                        ZoneText(model.running ? "Quit the game to update." : "The launcher and the engine. Your game, mods, saves and settings stay as they are.")
+                    }
+                    Spacer()
+                    Link(destination: release.page) { Text("WHAT'S NEW ↗").font(Theme.mono(11, .bold)).foregroundStyle(Theme.dim) }
+                    Button("Update") { model.installUpdate(release) }
+                        .buttonStyle(ZoneButtonStyle())
+                        .disabled(model.running || model.busy != .idle)
+                }
+            }
+        case .working(let step):
+            frame {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("UPDATING · \(step.uppercased())").font(Theme.mono(12, .bold)).kerning(1.5).foregroundStyle(Theme.arc)
+                    SegmentBar(value: model.updater.progress)
+                }
+            }
+        case .failed(let message, let release):
+            frame {
+                HStack(spacing: 12) {
+                    ZoneText(message, color: Theme.warn)
+                    Spacer()
+                    Link(destination: release?.page ?? Updater.releasesPage) {
+                        Text("DOWNLOAD BY HAND ↗").font(Theme.mono(11, .bold)).foregroundStyle(Theme.arc)
+                    }
+                    if let release, Updater.replaceableApp != nil {
+                        Button("Retry") { model.installUpdate(release) }.buttonStyle(ZoneButtonStyle(primary: false))
+                    }
+                }
+            }
+        }
+    }
+
+    private func frame<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        content()
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.arc.opacity(0.08))
+            .overlay(Rectangle().stroke(Theme.arc.opacity(0.6), lineWidth: 1))
     }
 }
 
