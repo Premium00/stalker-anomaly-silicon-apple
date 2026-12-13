@@ -46,6 +46,28 @@ struct RecommendedSettings {
         }
     }
 
+    /// Settings the build is tested with, set again before every start whatever the player chose:
+    /// `r2_exp_donttest_shad on`. Without a user.ltx the engine already starts with it (patches/engine/0009).
+    static let forced: [(String, String)] = [("r2_exp_donttest_shad", "on")]
+
+    static func enforce(paths: Paths) {
+        let url = paths.engineSupport.appendingPathComponent("appdata/user.ltx")
+        guard let old = try? String(contentsOf: url, encoding: .utf8) else { return }
+        let newline = old.contains("\r\n") ? "\r\n" : "\n"
+        var lines = old.components(separatedBy: newline)
+        for (key, value) in forced {
+            let line = "\(key) \(value)"
+            if let i = lines.firstIndex(where: { $0.split(separator: " ").first.map(String.init) == key }) {
+                lines[i] = line
+            } else {
+                let at = lines.last == "" ? lines.count - 1 : lines.count
+                lines.insert(line, at: at)
+            }
+        }
+        let text = lines.joined(separator: newline)
+        if text != old { try? text.write(to: url, atomically: true, encoding: .utf8) }
+    }
+
     /// Controls and screen mode stay the player's own.
     private func isPersonal(_ line: Substring) -> Bool {
         let key = line.split(separator: " ").first.map(String.init) ?? ""

@@ -1,0 +1,15 @@
+Start with r2_exp_donttest_shad on
+
+The setting the Mac build is tested and played with. A user.ltx that names it still decides.
+
+diff --git a/src/Layers/xrRender/xrRender_console.cpp b/src/Layers/xrRender/xrRender_console.cpp
+--- a/src/Layers/xrRender/xrRender_console.cpp
++++ b/src/Layers/xrRender/xrRender_console.cpp
+@@ -183,6 +183,7 @@
+ 	R2FLAG_SUN
+ 	//| R2FLAG_SUN_IGNORE_PORTALS
+ 	| R2FLAG_EXP_DONT_TEST_UNSHADOWED
++	| R2FLAG_EXP_DONT_TEST_SHADOWED // r2_exp_donttest_shad on: the setting this build is tested with
+ 	| R2FLAG_USE_NVSTENCIL | R2FLAG_EXP_SPLIT_SCENE
+ 	| R2FLAG_EXP_MT_CALC | R3FLAG_DYN_WET_SURF
+ 	| R3FLAG_VOLUMETRIC_SMOKE

@@ -38,6 +38,7 @@ Result: `engine/build/macos-arm64-release/src/Platform/App/anomaly.app`.
 | 0006 forget a stalker's best weapon once it leaves the inventory | Crash on a destroyed weapon. |
 | 0007 convert when copying between RGBA8 and BGRA8 textures | Red and blue were swapped on the PDA and scopes. |
 | 0008 keep visible lights through two failed occlusion tests | Lamps and campfires blinked. |
+| 0009 start with r2_exp_donttest_shad on | The setting the build is tested with; the launcher also sets it in user.ltx before every start. |
 
 ### Moving to a newer upstream commit
 
@@ -84,6 +85,10 @@ Command line modes, for testing without the window:
 | `--probe <page>...` | Prints a ModDB page's file name, size and MD5 as JSON |
 | `--snapshot <png> [--expand]` | Renders the launcher window to a PNG |
 | `--self-update` | Updates the app to the latest release, as the Update button does |
+| `--transfer-test <dir> <url> [--finish]` | Downloads a file with a pause and a resume, then cancels it (or lets it finish) |
+| `--extract-cancel-test <archive> <dir>` | Unpacks an archive and cancels after three seconds |
+| `--move-test <folder>` | Moves the install there, as the Move button does |
+| `--snapshot <png> --demo-transfer` | The window with a download in progress (for screenshots) |
 
 ## Release
 
