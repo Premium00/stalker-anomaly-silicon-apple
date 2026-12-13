@@ -29,10 +29,16 @@ final class AppModel: ObservableObject {
     @Published var recommendedSettings = UserDefaults.standard.object(forKey: "recommendedSettings") as? Bool ?? true {
         didSet { UserDefaults.standard.set(recommendedSettings, forKey: "recommendedSettings") }
     }
+    /// Start the game with Apple's Metal performance HUD (FPS and frame time in a corner).
+    @Published var showFPS = UserDefaults.standard.bool(forKey: "showFPS") {
+        didSet { UserDefaults.standard.set(showFPS, forKey: "showFPS") }
+    }
     @Published var running = false
     @Published var freeBytes: Int64 = 0
-
-    let paths = Paths.standard
+    /// Where the game, the mods, the saves and the downloads live (the player can move it).
+    @Published var paths = Paths.standard
+    private var job: Task<Void, Never>?
+    private var cancelRequested = false
     let downloader = Downloader()
     let updater = Updater()
     private var game: Process?
@@ -120,8 +126,17 @@ final class AppModel: ObservableObject {
     func refresh() {
         gameState = GameData.check(paths.game)
         installed = installer.readModList()
-        let values = try? paths.root.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        freeBytes = values?.volumeAvailableCapacityForImportantUsage ?? 0
+        freeBytes = Self.freeSpace(at: paths.root)
+    }
+
+    /// Free space on the disk of `url`, or of its nearest folder that exists.
+    static func freeSpace(at url: URL) -> Int64 {
+        var dir = url
+        while !FileManager.default.fileExists(atPath: dir.path), dir.pathComponents.count > 1 { dir.deleteLastPathComponent() }
+        // "Important usage" is reported for the startup disk only; other drives give their plain free space.
+        let values = try? dir.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
+        if let important = values?.volumeAvailableCapacityForImportantUsage, important > 0 { return important }
+        return Int64(values?.volumeAvailableCapacity ?? 0)
     }
 
     func log(_ line: String) {
@@ -136,19 +151,44 @@ final class AppModel: ObservableObject {
 
     private func run(_ title: String, _ body: @escaping () async throws -> Void) {
         guard busy == .idle else { return }
+        guard paths.available else {
+            errorText = "The drive \(paths.volume?.lastPathComponent ?? "") with the game is not connected."
+            return
+        }
         busy = .working(title)
         errorText = nil
         progress = 0
-        Task {
+        cancelRequested = false
+        Archive.resetCancel()
+        job = Task {
             do { try await body() } catch {
-                errorText = error.localizedDescription
-                log("Error: \(error.localizedDescription)")
+                if cancelRequested || error is CancellationError {
+                    log("Cancelled: \(title)")
+                } else {
+                    errorText = error.localizedDescription
+                    log("Error: \(error.localizedDescription)")
+                }
             }
             busy = .idle
             step = ""
+            job = nil
             refresh()
         }
     }
+
+    /// The Cancel button: stops the download or the unpacking and leaves things as they were
+    /// (mods installed so far stay, the next Install goes on from there).
+    func cancelWork() {
+        guard busy != .idle, !cancelRequested else { return }
+        cancelRequested = true
+        step = "Cancelling…"
+        downloader.cancel()
+        Archive.cancelCurrent()
+        job?.cancel()
+    }
+
+    func pauseDownload() { downloader.pause() }
+    func resumeDownload() { downloader.resume() }
 
     // MARK: game
 
@@ -202,6 +242,7 @@ final class AppModel: ObservableObject {
             let selected = m.mods.filter { wanted.contains($0.id) && available($0, in: m) }
             var pack = installedPack ?? InstalledPack(version: m.modpack.version, mods: [:])
             for (i, mod) in selected.enumerated() {
+                try Task.checkCancellation()
                 let base = Double(i) / Double(selected.count + 1)
                 let span = 1.0 / Double(selected.count + 1)
                 if pack.mods[mod.id] == mod.download.file && installer.isInstalled(mod.id) { continue }
@@ -288,7 +329,7 @@ final class AppModel: ObservableObject {
 
     private func start(modded: Bool) {
         do {
-            let p = try GameRunner.play(paths: paths, modded: modded)
+            let p = try GameRunner.play(paths: paths, modded: modded, hud: showFPS)
             game = p
             running = true
             log("Game started")
@@ -304,4 +345,87 @@ final class AppModel: ObservableObject {
     }
 
     func openFolder(_ url: URL) { NSWorkspace.shared.open(url) }
+
+    // MARK: install location
+
+    /// Asks for a folder and puts the install there (in a `stalker-anomaly-silicon-apple` folder inside it).
+    /// What is installed already moves along: game, mods, saves, settings.
+    func chooseLocation() {
+        guard busy == .idle, !running else { return }
+        let panel = NSOpenPanel()
+        panel.message = "Choose where stalker-anomaly-silicon-apple keeps the game, the mods and the saves (about 30 GB)"
+        panel.prompt = "Use This Folder"
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let picked = panel.url else { return }
+        let newRoot = picked.lastPathComponent == Paths.folderName ? picked : picked.appendingPathComponent(Paths.folderName, isDirectory: true)
+        moveInstall(to: newRoot)
+    }
+
+    func moveInstall(to newRoot: URL) {
+        let fm = FileManager.default
+        let old = paths.root.standardizedFileURL
+        let new = newRoot.standardizedFileURL
+        guard old.path != new.path else { return }
+        if new.path.hasPrefix(old.path + "/") {
+            errorText = "The new place is inside the current install folder. Choose another one."
+            return
+        }
+        let hasData = paths.available && ((try? fm.contentsOfDirectory(atPath: old.path))?.isEmpty == false)
+        guard hasData else {
+            adopt(location: new)
+            return
+        }
+        if fm.fileExists(atPath: new.path), (try? fm.contentsOfDirectory(atPath: new.path))?.isEmpty == false {
+            errorText = "\(new.path) is not empty. Choose an empty folder or a new one."
+            return
+        }
+        let size = Self.folderSize(old)
+        let sameDisk = (try? old.resourceValues(forKeys: [.volumeIdentifierKey]).volumeIdentifier as? NSObject)
+            == (try? new.deletingLastPathComponent().resourceValues(forKeys: [.volumeIdentifierKey]).volumeIdentifier as? NSObject)
+        if !sameDisk, Self.freeSpace(at: new) < size + 1_000_000_000 {
+            errorText = "Not enough free space there: the install needs \(ByteCountFormatter.string(fromByteCount: size, countStyle: .file))."
+            return
+        }
+        run("Moving the install") { [self] in
+            step = "Moving \(ByteCountFormatter.string(fromByteCount: size, countStyle: .file)) to \(new.path)"
+            log(step)
+            try await Task.detached {
+                try fm.createDirectory(at: new.deletingLastPathComponent(), withIntermediateDirectories: true)
+                do {
+                    try fm.moveItem(at: old, to: new) // a rename on the same disk, copy and delete across disks
+                } catch {
+                    if fm.fileExists(atPath: old.path) { try? fm.removeItem(at: new) } // keep the original, drop a half copy
+                    throw error
+                }
+            }.value
+            adopt(location: new)
+            log("Install moved to \(new.path)")
+        }
+    }
+
+    private func adopt(location: URL) {
+        if location.standardizedFileURL.path == Paths.defaultRoot.standardizedFileURL.path {
+            UserDefaults.standard.removeObject(forKey: Paths.locationKey)
+        } else {
+            UserDefaults.standard.set(location.path, forKey: Paths.locationKey)
+        }
+        paths = Paths.standard
+        try? paths.ensure()
+        refresh()
+    }
+
+    static func folderSize(_ url: URL) -> Int64 {
+        var total: Int64 = 0
+        let keys: [URLResourceKey] = [.totalFileAllocatedSizeKey, .isRegularFileKey]
+        if let e = FileManager.default.enumerator(at: url, includingPropertiesForKeys: keys) {
+            for case let f as URL in e {
+                let v = try? f.resourceValues(forKeys: Set(keys))
+                if v?.isRegularFile == true { total += Int64(v?.totalFileAllocatedSize ?? 0) }
+            }
+        }
+        return total
+    }
 }

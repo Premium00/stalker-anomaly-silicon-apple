@@ -21,7 +21,7 @@ struct Main {
             return
         }
         if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
-            Headless.snapshot(to: args[i + 1], expandMods: args.contains("--expand"))
+            Headless.snapshot(to: args[i + 1], expandMods: args.contains("--expand"), demoTransfer: args.contains("--demo-transfer"))
             return
         }
         if let i = args.firstIndex(of: "--fetch"), i + 2 < args.count {
@@ -56,6 +56,48 @@ struct Main {
                     print("engine exited: \(p.terminationStatus)")
                     exit(p.terminationStatus)
                 } catch { print("ERROR:", error.localizedDescription); exit(1) }
+            }
+            return
+        }
+        if let i = args.firstIndex(of: "--transfer-test"), i + 2 < args.count {
+            // Development: download a URL into a folder with a pause, a resume, then a cancel (or to the end with --finish).
+            Headless.transferTest(dir: args[i + 1], url: args[i + 2], finish: args.contains("--finish"))
+            return
+        }
+        if let i = args.firstIndex(of: "--extract-cancel-test"), i + 2 < args.count {
+            // Development: unpack an archive and cancel it after three seconds.
+            let dest = URL(fileURLWithPath: args[i + 2])
+            Task.detached {
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                Archive.cancelCurrent()
+            }
+            let sem = DispatchSemaphore(value: 0)
+            Task.detached {
+                do {
+                    try await Archive.extract(URL(fileURLWithPath: args[i + 1]), to: dest) { _ in }
+                    print("finished (not cancelled)")
+                } catch is CancellationError { print("CANCELLED") } catch { print("FAIL", error.localizedDescription) }
+                sem.signal()
+            }
+            sem.wait()
+            return
+        }
+        if let i = args.firstIndex(of: "--move-test"), i + 1 < args.count {
+            // Development: move the install to another folder, as the Move button does.
+            MainActor.assumeIsolated {
+                let app = NSApplication.shared
+                app.setActivationPolicy(.accessory)
+                let model = AppModel()
+                objc_setAssociatedObject(app, "model", model, .OBJC_ASSOCIATION_RETAIN)
+                Task { @MainActor in
+                    await model.start()
+                    print("from:", model.paths.root.path)
+                    model.moveInstall(to: URL(fileURLWithPath: args[i + 1], isDirectory: true))
+                    while model.busy != .idle { try? await Task.sleep(nanoseconds: 200_000_000) }
+                    print("to:", model.paths.root.path, "error:", model.errorText ?? "none")
+                    exit(0)
+                }
+                app.run()
             }
             return
         }
@@ -104,7 +146,51 @@ enum Headless {
     }
 
     /// Renders the launcher window to a PNG in a window placed off screen (for docs and checks).
-    nonisolated static func snapshot(to path: String, expandMods: Bool) {
+    nonisolated static func transferTest(dir: String, url: String, finish: Bool) {
+        MainActor.assumeIsolated {
+            let app = NSApplication.shared
+            app.setActivationPolicy(.accessory)
+            let downloader = Downloader()
+            let window = NSWindow(contentRect: NSRect(x: -5000, y: -5000, width: 900, height: 600), styleMask: [.borderless],
+                                  backing: .buffered, defer: false)
+            window.contentView = downloader.webView
+            window.orderBack(nil)
+            objc_setAssociatedObject(app, "dl", downloader, .OBJC_ASSOCIATION_RETAIN)
+            @MainActor func show(_ label: String) {
+                if let t = downloader.transfer { print(label, ProgressStep.describe(t)) } else { print(label, "no transfer") }
+            }
+            Task { @MainActor in
+                let folder = URL(fileURLWithPath: dir, isDirectory: true)
+                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                let d = Manifest.Download(url: url, page: nil, file: "_", size: nil, md5: nil, sha256: nil)
+                Task { @MainActor in
+                    // wait for bytes, then pause, resume, cancel
+                    while (downloader.transfer?.received ?? 0) == 0 { try? await Task.sleep(nanoseconds: 200_000_000) }
+                    try? await Task.sleep(nanoseconds: finish ? 700_000_000 : 4_000_000_000); show("running:")
+                    downloader.pause(); show("paused:")
+                    let atPause = downloader.transfer?.received ?? 0
+                    try? await Task.sleep(nanoseconds: 4_000_000_000)
+                    let stillAtPause = downloader.transfer?.received ?? 0
+                    print("bytes while paused:", stillAtPause - atPause)
+                    downloader.resume(); show("resumed:")
+                    try? await Task.sleep(nanoseconds: 4_000_000_000); show("running:")
+                    if !finish { downloader.cancel(); print("cancel sent") }
+                }
+                do {
+                    let f = try await downloader.fetch(d, into: folder) { _ in }
+                    let dg = try Hashing.digests(of: f)
+                    print("DONE \(f.lastPathComponent) \(dg.size) \(dg.md5)")
+                } catch is CancellationError {
+                    let left = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+                    print("CANCELLED, files left: \(left)")
+                } catch { print("FAIL \(error.localizedDescription)") }
+                exit(0)
+            }
+            app.run()
+        }
+    }
+
+    nonisolated static func snapshot(to path: String, expandMods: Bool, demoTransfer: Bool = false) {
         MainActor.assumeIsolated {
             let app = NSApplication.shared
             app.setActivationPolicy(.accessory)
@@ -112,6 +198,12 @@ enum Headless {
             objc_setAssociatedObject(app, "model", model, .OBJC_ASSOCIATION_RETAIN)
             Task { @MainActor in
                 await model.start()
+                if demoTransfer {
+                    model.busy = .working("Installing Anomaly 1.5.3")
+                    model.progress = 0.21
+                    model.step = "Downloading Anomaly-1.5.3-Full.2.7z from ModDB"
+                    model.downloader.transfer = Downloader.Transfer(received: 4_160_000_000, total: 9_730_000_000, bytesPerSecond: 23_400_000)
+                }
                 let size = NSSize(width: 860, height: expandMods ? 1500 : 760)
                 let host = NSHostingView(rootView: RootView(startExpanded: expandMods).environmentObject(model))
                 host.frame = NSRect(origin: .zero, size: size)

@@ -2,18 +2,20 @@ import Foundation
 
 /// Starts the engine on our game folder and state root, with the engine's own launcher skipped.
 enum GameRunner {
-    static func play(paths: Paths, modded: Bool, extraArgs: [String] = []) throws -> Process {
+    static func play(paths: Paths, modded: Bool, hud: Bool = false, extraArgs: [String] = []) throws -> Process {
         guard let engine = Paths.engineExecutable else {
             throw LauncherError.message("The game engine is missing from the app. Download stalker-anomaly-silicon-apple again.")
         }
         try paths.ensure()
         try writeCommandLine(paths: paths, modded: modded)
+        RecommendedSettings.enforce(paths: paths)
 
         let process = Process()
         process.executableURL = engine
         process.arguments = ["--data-root", paths.game.path, "--no-launcher"] + (modded ? [] : ["--mods-off"]) + extraArgs
         var env = ProcessInfo.processInfo.environment
         env["ANOMALY_STATE_ROOT"] = paths.state.path
+        if hud { env["MTL_HUD_ENABLED"] = "1" } else { env.removeValue(forKey: "MTL_HUD_ENABLED") }
         process.environment = env
 
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")

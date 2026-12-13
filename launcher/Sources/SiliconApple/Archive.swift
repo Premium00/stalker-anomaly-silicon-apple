@@ -9,6 +9,23 @@ enum LauncherError: LocalizedError {
 /// Unpacking the formats ModDB mods come in: .7z and .zip with 7-Zip (`7zz`), .rar with macOS's own
 /// `bsdtar` (libarchive), because the open-source 7zz build has no RAR codec.
 enum Archive {
+    /// The unpacker running now, so Cancel can stop it.
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var running: Process?
+    nonisolated(unsafe) private static var cancelled = false
+
+    private static func track(_ p: Process?) { lock.lock(); running = p; lock.unlock() }
+
+    /// Stops the unpacker; the extract call then throws CancellationError.
+    static func cancelCurrent() {
+        lock.lock(); defer { lock.unlock() }
+        cancelled = true
+        if let p = running, p.isRunning { p.terminate() }
+    }
+
+    private static func takeCancelled() -> Bool { lock.lock(); defer { lock.unlock() }; let c = cancelled; cancelled = false; return c }
+    static func resetCancel() { lock.lock(); cancelled = false; lock.unlock() }
+
     /// Unpacks `archive` into `dest` (created). `progress` gets 0...1 from 7-Zip's percentage output.
     static func extract(_ archive: URL, to dest: URL, progress: @escaping (Double) -> Void) async throws {
         if archive.pathExtension.lowercased() == "rar" {
@@ -43,14 +60,17 @@ enum Archive {
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
             process.terminationHandler = { p in
                 out.fileHandleForReading.readabilityHandler = nil
-                if p.terminationStatus == 0 {
+                track(nil)
+                if takeCancelled() {
+                    cont.resume(throwing: CancellationError())
+                } else if p.terminationStatus == 0 {
                     cont.resume()
                 } else {
                     let msg = String(data: err.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
                     cont.resume(throwing: LauncherError.message("7-Zip failed on \(archive.lastPathComponent): \(msg.prefix(400))"))
                 }
             }
-            do { try process.run() } catch { cont.resume(throwing: error) }
+            do { try process.run(); track(process) } catch { cont.resume(throwing: error) }
         }
         progress(1)
     }
@@ -64,14 +84,17 @@ enum Archive {
         process.standardError = err
         try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
             process.terminationHandler = { p in
-                if p.terminationStatus == 0 {
+                track(nil)
+                if takeCancelled() {
+                    cont.resume(throwing: CancellationError())
+                } else if p.terminationStatus == 0 {
                     cont.resume()
                 } else {
                     let msg = String(data: err.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
                     cont.resume(throwing: LauncherError.message("Unpacking failed on \(archive.lastPathComponent): \(msg.prefix(400))"))
                 }
             }
-            do { try process.run() } catch { cont.resume(throwing: error) }
+            do { try process.run(); track(process) } catch { cont.resume(throwing: error) }
         }
     }
 }

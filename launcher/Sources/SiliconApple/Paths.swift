@@ -5,13 +5,38 @@ import Foundation
 struct Paths {
     let root: URL
 
-    static let standard: Paths = {
+    static let folderName = "stalker-anomaly-silicon-apple"
+    static let locationKey = "installLocation"
+
+    /// `~/Library/Application Support/stalker-anomaly-silicon-apple`, unless the player chose another place.
+    static var defaultRoot: URL {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        return support.appendingPathComponent(folderName, isDirectory: true)
+    }
+
+    static var standard: Paths {
         if let override = ProcessInfo.processInfo.environment["SILICONAPPLE_ROOT"], !override.isEmpty {
             return Paths(root: URL(fileURLWithPath: override, isDirectory: true))
         }
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return Paths(root: support.appendingPathComponent("stalker-anomaly-silicon-apple", isDirectory: true))
-    }()
+        if let chosen = UserDefaults.standard.string(forKey: locationKey), !chosen.isEmpty {
+            return Paths(root: URL(fileURLWithPath: chosen, isDirectory: true))
+        }
+        return Paths(root: defaultRoot)
+    }
+
+    /// The disk a root on another drive lives on (`/Volumes/<name>`), nil on the startup disk.
+    var volume: URL? {
+        let parts = root.standardizedFileURL.pathComponents
+        guard parts.count > 2, parts[1] == "Volumes" else { return nil }
+        return URL(fileURLWithPath: "/Volumes/\(parts[2])", isDirectory: true)
+    }
+
+    /// False while the drive of the install is not connected: then nothing may be created there
+    /// (that would make a folder of the same name on the startup disk).
+    var available: Bool {
+        guard let volume else { return true }
+        return FileManager.default.fileExists(atPath: volume.path)
+    }
 
     var game: URL { root.appendingPathComponent("Anomaly", isDirectory: true) }
     var state: URL { root.appendingPathComponent("state", isDirectory: true) }
@@ -25,6 +50,9 @@ struct Paths {
     var engineSupport: URL { state.appendingPathComponent("Application Support/Anomaly", isDirectory: true) }
 
     func ensure() throws {
+        guard available else {
+            throw LauncherError.message("The drive \(volume?.lastPathComponent ?? "") with the game is not connected.")
+        }
         for dir in [root, state, mods, downloads, staging, logs, engineSupport] {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         }

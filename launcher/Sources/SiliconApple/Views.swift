@@ -163,9 +163,13 @@ struct RootView: View {
                         UpdateBanner()
                         if let error = model.errorText { ZoneAlert(text: error) }
                         if !model.hasEngine { ZoneAlert(text: "No game engine inside this build. Set SILICONAPPLE_ENGINE for development.") }
+                        if !model.paths.available {
+                            ZoneAlert(text: "The drive \"\(model.paths.volume?.lastPathComponent ?? "")\" with your game is not connected. Connect it and reopen the launcher, or choose another install folder below.")
+                        }
                         GameStep()
                         ModpackStep(expanded: startExpanded, forceShow: startExpanded)
                         if case .working = model.busy { ProgressStep() }
+                        LocationRow()
                         LogPanel()
                     }
                     .padding(.horizontal, 28).padding(.vertical, 18)
@@ -458,11 +462,71 @@ struct ProgressStep: View {
         Step(number: 0, title: "Working", status: String(format: "%.0f%%", model.progress * 100)) {
             SegmentBar(value: model.progress)
             Text(model.step).font(Theme.mono(11)).foregroundStyle(Theme.dim)
-            if model.downloader.webViewVisible {
-                Button("Show ModDB") { model.downloader.showSheet = true }
-                    .buttonStyle(ZoneButtonStyle(primary: false))
-                    .help("Open it if ModDB asks you to confirm that you are human")
+            if let t = model.downloader.transfer {
+                Text(Self.describe(t))
+                    .font(Theme.mono(11, .bold)).kerning(0.5)
+                    .foregroundStyle(t.paused ? Theme.warn : Theme.arc)
             }
+            HStack(spacing: 10) {
+                if let t = model.downloader.transfer, model.downloader.canPause {
+                    if t.paused {
+                        Button("Resume") { model.resumeDownload() }.buttonStyle(ZoneButtonStyle())
+                    } else {
+                        Button("Pause") { model.pauseDownload() }.buttonStyle(ZoneButtonStyle(primary: false))
+                    }
+                }
+                Button("Cancel") { model.cancelWork() }
+                    .buttonStyle(ZoneButtonStyle(primary: false))
+                    .help("Stop and delete what was downloaded for this file. Mods installed so far stay.")
+                Spacer()
+                if model.downloader.webViewVisible {
+                    Button("Show ModDB") { model.downloader.showSheet = true }
+                        .buttonStyle(ZoneButtonStyle(primary: false))
+                        .help("Open it if ModDB asks you to confirm that you are human")
+                }
+            }
+        }
+    }
+
+    /// "1.2 GB of 9.7 GB · 12.4 MB/s · about 11 min left"
+    static func describe(_ t: Downloader.Transfer) -> String {
+        let bytes = { (n: Int64) in ByteCountFormatter.string(fromByteCount: n, countStyle: .file) }
+        var parts = [t.total > 0 ? "\(bytes(t.received)) of \(bytes(t.total))" : bytes(t.received)]
+        if t.paused {
+            parts.append("paused")
+        } else if t.bytesPerSecond > 0 {
+            parts.append("\(bytes(Int64(t.bytesPerSecond)))/s")
+            if let left = t.remaining { parts.append("about \(duration(left)) left") }
+        }
+        return parts.joined(separator: "  ·  ")
+    }
+
+    static func duration(_ seconds: Double) -> String {
+        let s = Int(seconds.rounded())
+        if s < 60 { return "\(max(s, 1)) s" }
+        if s < 3600 { return "\((s + 30) / 60) min" }
+        return "\(s / 3600) h \((s % 3600 + 30) / 60) min"
+    }
+}
+
+/// Where everything is installed, with a button to move it (an external SSD, another folder).
+struct LocationRow: View {
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        HStack(spacing: 10) {
+            Text("INSTALL FOLDER").font(Theme.mono(10, .bold)).kerning(1.5).foregroundStyle(Theme.dim)
+            Text(model.paths.root.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                .font(Theme.mono(11)).foregroundStyle(model.paths.available ? Theme.text : Theme.warn)
+                .lineLimit(1).truncationMode(.middle)
+                .help(model.paths.root.path)
+            Spacer()
+            Button("Show") { model.openFolder(model.paths.root) }
+                .buttonStyle(ZoneButtonStyle(primary: false))
+                .disabled(!model.paths.available)
+            Button(model.gameReady || model.modpackInstalled ? "Move" : "Change") { model.chooseLocation() }
+                .buttonStyle(ZoneButtonStyle(primary: false))
+                .disabled(model.busy != .idle || model.running)
+                .help("Put the game, the mods and the saves somewhere else, for example on an external SSD. What is installed moves along.")
         }
     }
 }
@@ -527,6 +591,11 @@ struct PlayBar: View {
                     .font(.system(size: 12)).foregroundStyle(Theme.dim)
             }
             Spacer()
+            Toggle(isOn: $model.showFPS) {
+                Text("FPS COUNTER").font(Theme.mono(11, .bold)).kerning(1).foregroundStyle(Theme.dim)
+            }
+            .toggleStyle(.switch).controlSize(.mini).tint(Theme.arc)
+            .help("Show Apple's Metal performance HUD in the game: frames per second and frame time.")
             Button(action: model.play) {
                 Text("PLAY")
                     .font(Theme.mono(15, .heavy)).kerning(3)

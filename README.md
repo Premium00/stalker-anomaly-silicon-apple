@@ -32,7 +32,12 @@ Older versions: [Releases](https://github.com/Premium00/stalker-anomaly-silicon-
    - **Stalker Anomaly**: press **Download Anomaly** to get Anomaly 1.5.3 from ModDB (about 9.7 GB), or point the launcher to an
      Anomaly 1.5.3 folder or archive you already have. Every archive is checked.
    - **Modpack** (optional): installs the mods below. Each one downloads from its author's page.
-4. Press **PLAY**.
+4. Press **PLAY**. The **FPS counter** switch beside it shows Apple's Metal performance HUD in the game.
+
+Downloads can be paused, resumed and cancelled, and show how long they have left. Everything (game,
+mods, saves) goes to `~/Library/Application Support/stalker-anomaly-silicon-apple` unless you pick
+another folder under **Install folder**, for example on an external SSD. **Move** takes an existing
+install along.
 
 ### Updates
 
