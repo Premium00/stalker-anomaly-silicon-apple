@@ -531,15 +531,15 @@
       "id": "silicon-apple-base",
       "name": "Base pack",
       "author": "stalker-anomaly-silicon-apple",
-      "version": "1",
+      "version": "2",
       "group": "Core",
       "description": "Everything else the reference setup has on top of the mods above: weapon textures and sounds from bundled packs, and the file versions that win in the reference load order.",
       "download": {
-        "url": "https://github.com/Premium00/stalker-anomaly-silicon-apple/releases/download/base-1/silicon-apple-base.7z",
-        "file": "silicon-apple-base.7z",
-        "size": 1131299385,
-        "md5": "df572bd2c1b0e683eae05762e84a48fe",
-        "sha256": "565d1e2d94fbb90b196d6e424692db42b4c9c09fc4639d01158b9f0de9b0eadf"
+        "url": "https://github.com/Premium00/stalker-anomaly-silicon-apple/releases/download/base-2/silicon-apple-base.7z",
+        "file": "silicon-apple-base-2.7z",
+        "size": 1012038097,
+        "md5": "d525b7fdf4b78e993501777360303130",
+        "sha256": "2889a225da9f262872b86116acf51c542886b4eceabfc3256a1553f9096d10fc"
       },
       "install": [
         ""

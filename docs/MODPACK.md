@@ -69,7 +69,7 @@ it the next time they open the launcher, which then offers **Update modpack**.
 
 The reference setup has files that come from no listed archive (bundled packs) or
 whose winning version differs from what the load order gives. They ship as one archive, attached
-to the release tagged `base-1`, and installed as the mod `silicon-apple-base` near the end of the
+to the release tagged `base-2`, and installed as the mod `silicon-apple-base` near the end of the
 order. To rebuild it after a modpack change, see `scripts/make-base-archive.py` (its header lists
 the steps), upload it as a new `base-N` release, and update the entry's URL, size and hashes.
 
