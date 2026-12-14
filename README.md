@@ -5,6 +5,7 @@
 > launcher with a tested modpack.
 
 **S.T.A.L.K.E.R. Anomaly for Mac**, released as **stalker-anomaly-silicon-apple**.
+Website: https://stalker-anomaly-silicon-apple.ilikedoingstuff.com
 
 Anomaly 1.5.3 running natively on Apple Silicon Macs: arm64 and Metal, with no Wine, CrossOver or
 Rosetta. One download gets you a launcher with the engine inside. The launcher fetches the game
@@ -27,7 +28,8 @@ Older versions: [Releases](https://github.com/Premium00/stalker-anomaly-silicon-
    ```
    xattr -dr com.apple.quarantine "/Applications/stalker-anomaly-silicon-apple.app"
    ```
-   or right-click the app, choose Open, then Open again.
+   Without Terminal: open the app once, then go to System Settings › Privacy & Security and click
+   **Open Anyway**.
 3. Start stalker-anomaly-silicon-apple and follow the two steps:
    - **Stalker Anomaly**: press **Download Anomaly** to get Anomaly 1.5.3 from ModDB (about 9.7 GB), or point the launcher to an
      Anomaly 1.5.3 folder or archive you already have. Every archive is checked.
@@ -105,12 +107,13 @@ the mods, saves, settings and logs. Deleting that folder removes it all.
 ## Build from source
 
 ```
-git clone --recursive https://github.com/Premium00/stalker-anomaly-silicon-apple.git
+git clone https://github.com/Premium00/stalker-anomaly-silicon-apple.git
 cd stalker-anomaly-silicon-apple
-scripts/release.sh --version 0.1.0 --game-dir <your Anomaly 1.5.3 folder>
+scripts/release.sh --version <version> --game-dir <your Anomaly 1.5.3 folder>
 ```
 
-Needs Xcode, CMake 3.28+, Ninja and 7-Zip (`brew install cmake ninja sevenzip`). Details:
+The build script fetches the engine's libraries itself. Needs Xcode, CMake 3.28+, Ninja and 7-Zip
+(`brew install cmake ninja sevenzip`). Details:
 [docs/BUILDING.md](docs/BUILDING.md).
 
 ## Repository layout
