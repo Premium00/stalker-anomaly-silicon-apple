@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="windows-1251"?>
+
+<!-- The console-like graphics options (gamedata/scripts/console_options.script, docs/ios-port/SETTINGS.md) -->
+<string_table>
+	<string id="ui_mm_gfx_desc">
+		<text>Graphics are set for this device. Quality shows the best picture it can keep steady: 40 frames per second on a 120 Hz iPad display (30 on a 60 Hz one), 60 on a Mac. Performance lowers the render resolution for a locked 60 frames per second, and runs at 120 on a Mac display that has it.</text>
+	</string>
+	<string id="ui_mm_gfx_mode">
+		<text>Graphics mode</text>
+	</string>
+	<string id="ui_mm_gfx_mode_desc">
+		<text>Quality: the best picture at a steady 40 frames per second (30 on a 60 Hz display, 60 on a Mac). Performance: lower render resolution for a locked 60 frames per second, or 120 on a 120 Hz Mac display.</text>
+	</string>
+	<string id="ui_mm_lst_gfx_mode_quality">
+		<text>Quality</text>
+	</string>
+	<string id="ui_mm_lst_gfx_mode_performance">
+		<text>Performance</text>
+	</string>
+	<string id="ui_mm_gfx_fps">
+		<text>Frame rate</text>
+	</string>
+	<string id="ui_mm_gfx_fps_desc">
+		<text>Limits the frame rate to a rate the display shows evenly. Auto uses the mode's rate: Quality 40 on a 120 Hz iPad display, 30 on a 60 Hz one, 60 on a Mac; Performance 60 (120 on a 120 Hz Mac display).</text>
+	</string>
+	<string id="ui_mm_lst_gfx_fps_auto">
+		<text>Auto</text>
+	</string>
+	<string id="ui_mm_lst_gfx_fps_30">
+		<text>30 fps</text>
+	</string>
+	<string id="ui_mm_lst_gfx_fps_40">
+		<text>40 fps</text>
+	</string>
+	<string id="ui_mm_lst_gfx_fps_60">
+		<text>60 fps</text>
+	</string>
+	<string id="ui_mm_lst_gfx_fps_120">
+		<text>120 fps</text>
+	</string>
+	<string id="ui_mm_gfx_brightness">
+		<text>Brightness</text>
+	</string>
+	<string id="ui_mm_gfx_brightness_desc">
+		<text>Overall brightness of the picture.</text>
+	</string>
+	<string id="ui_mm_gfx_text_scale">
+		<text>Text size</text>
+	</string>
+	<string id="ui_mm_gfx_text_scale_desc">
+		<text>Size of the text in menus and on the HUD. The text follows the screen's height by itself; this makes it larger or smaller still. Applies when the video restarts.</text>
+	</string>
+</string_table>

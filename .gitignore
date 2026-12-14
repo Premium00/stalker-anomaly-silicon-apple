@@ -4,3 +4,5 @@ launcher/.build/
 launcher/.swiftpm/
 launcher/Sources/SiliconApple/Resources/manifest.json
 *.xcodeproj/xcuserdata/
+.vscode/
+.idea/

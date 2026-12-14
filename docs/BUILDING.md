@@ -17,16 +17,17 @@ scripts/build-engine.sh --game-dir <Anomaly 1.5.3 folder>
 `--game-dir` is optional: with an Anomaly install that has `AnomalyLauncher.exe`, the engine app gets the
 Anomaly logo as its icon (the launcher has its own icon). Without it the port's fallback icon is used.
 
-1. Checks out `engine/` (the upstream port, pinned to a tested commit) and the third-party
-   libraries it needs.
-2. Applies `patches/engine/*.patch` in order. A patch already applied is skipped, so the script can
-   run again.
-3. Configures and builds the `macos-arm64-release` preset (RelWithDebInfo). The first build takes
+1. Checks out the third-party libraries the engine needs (submodules under `engine/external/`).
+   `engine/` itself is the upstream port's source (Reidond/stalker-anomaly-arm64 at commit 316e17fa)
+   with our patches already applied.
+2. Configures and builds the `macos-arm64-release` preset (RelWithDebInfo). The first build takes
    about 25 minutes and needs about 6 GB.
 
 Result: `engine/build/macos-arm64-release/src/Platform/App/anomaly.app`.
 
 ### Our engine patches
+
+They are in `engine/` already; `patches/engine/` keeps each one as a diff against the upstream commit.
 
 | Patch | Why |
 |---|---|

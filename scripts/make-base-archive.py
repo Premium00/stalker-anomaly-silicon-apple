@@ -11,7 +11,9 @@ do not provide, or provide in another version.
 """
 import argparse, filecmp, hashlib, json, os, subprocess, sys, tempfile
 
-SKIP_SUFFIXES = ('.orig-mac', '.png-orig', '.disabled-mac', '.bak')
+SKIP_SUFFIXES = ('.orig-mac', '.png-orig', '.disabled-mac', '.bak', '.z-paczki')
+# The reference setup's Polish voices and translation: the pack plays in the game's own languages.
+SKIP_PREFIXES = ('sounds/characters_voice/', 'configs/text/pol/', 'configs/localization.ltx')
 SKIP_MODS = {'silicon-apple-base'}
 
 
@@ -44,7 +46,8 @@ def main():
         for n in names:
             p = os.path.join(d, n)
             rel = os.path.relpath(p, a.reference)
-            if rel.lower().endswith(SKIP_SUFFIXES):
+            low = rel.lower().replace(os.sep, '/')
+            if low.endswith(SKIP_SUFFIXES) or '.bak-' in low or low.startswith(SKIP_PREFIXES):
                 continue
             mine = ours.get(rel.lower())
             if mine is None or not filecmp.cmp(mine, p, shallow=False):

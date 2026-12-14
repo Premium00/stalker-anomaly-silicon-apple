@@ -50,6 +50,7 @@ echo "== resources"
 cp "$repo/modpack/manifest.json" "$app/Contents/Resources/manifest.json"
 cp -R "$repo/modpack/fixes" "$app/Contents/Resources/fixes"
 cp "$sevenzip" "$app/Contents/Resources/7zz"
+chmod 755 "$app/Contents/Resources/7zz"  # Homebrew ships it 0555; read-only blocks xattr -dr for users
 mkdir -p "$app/Contents/Resources/licenses"
 cp "$repo/licenses/"* "$app/Contents/Resources/licenses/" 2>/dev/null || true
 # Our own icon, drawn by the launcher itself (IconView).

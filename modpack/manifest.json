@@ -533,7 +533,7 @@
       "author": "stalker-anomaly-silicon-apple",
       "version": "1",
       "group": "Core",
-      "description": "Everything else the reference setup has on top of the mods above: Polish voices, weapon textures and sounds from bundled packs, and the file versions that win in the reference load order.",
+      "description": "Everything else the reference setup has on top of the mods above: weapon textures and sounds from bundled packs, and the file versions that win in the reference load order.",
       "download": {
         "url": "https://github.com/Premium00/stalker-anomaly-silicon-apple/releases/download/base-1/silicon-apple-base.7z",
         "file": "silicon-apple-base.7z",

@@ -1,4 +1,53 @@
-[submodule "engine"]
-	path = engine
-	url = https://github.com/Reidond/stalker-anomaly-arm64.git
-	ignore = dirty
+[submodule "engine/src/3rd party/optick-git"]
+	path = engine/src/3rd party/optick-git
+	url = https://github.com/bombomby/optick.git
+[submodule "engine/external/SDL"]
+	path = engine/external/SDL
+	url = https://github.com/libsdl-org/SDL.git
+	shallow = true
+[submodule "engine/external/openal-soft"]
+	path = engine/external/openal-soft
+	url = https://github.com/kcat/openal-soft.git
+	shallow = true
+[submodule "engine/external/LuaJIT"]
+	path = engine/external/LuaJIT
+	url = https://github.com/LuaJIT/LuaJIT.git
+	shallow = true
+	branch = v2.1
+[submodule "engine/external/ogg"]
+	path = engine/external/ogg
+	url = https://github.com/xiph/ogg.git
+	shallow = true
+[submodule "engine/external/vorbis"]
+	path = engine/external/vorbis
+	url = https://github.com/xiph/vorbis.git
+	shallow = true
+[submodule "engine/external/theora"]
+	path = engine/external/theora
+	url = https://github.com/xiph/theora.git
+	shallow = true
+[submodule "engine/external/vkd3d"]
+	path = engine/external/vkd3d
+	url = https://gitlab.winehq.org/wine/vkd3d.git
+	shallow = true
+[submodule "engine/external/SPIRV-Cross"]
+	path = engine/external/SPIRV-Cross
+	url = https://github.com/KhronosGroup/SPIRV-Cross.git
+	shallow = true
+[submodule "engine/external/sse2neon"]
+	path = engine/external/sse2neon
+	url = https://github.com/DLTcollab/sse2neon.git
+	shallow = true
+[submodule "engine/external/libarchive"]
+	path = engine/external/libarchive
+	url = https://github.com/libarchive/libarchive.git
+	shallow = true
+[submodule "engine/external/xz"]
+	path = engine/external/xz
+	url = https://github.com/tukaani-project/xz.git
+	shallow = true
+[submodule "engine/external/dawn"]
+	path = engine/external/dawn
+	url = https://dawn.googlesource.com/dawn
+	shallow = true
+	branch = chromium/8103

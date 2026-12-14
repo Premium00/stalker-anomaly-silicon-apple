@@ -1,0 +1,53 @@
+[submodule "src/3rd party/optick-git"]
+	path = src/3rd party/optick-git
+	url = https://github.com/bombomby/optick.git
+[submodule "external/SDL"]
+	path = external/SDL
+	url = https://github.com/libsdl-org/SDL.git
+	shallow = true
+[submodule "external/openal-soft"]
+	path = external/openal-soft
+	url = https://github.com/kcat/openal-soft.git
+	shallow = true
+[submodule "external/LuaJIT"]
+	path = external/LuaJIT
+	url = https://github.com/LuaJIT/LuaJIT.git
+	shallow = true
+	branch = v2.1
+[submodule "external/ogg"]
+	path = external/ogg
+	url = https://github.com/xiph/ogg.git
+	shallow = true
+[submodule "external/vorbis"]
+	path = external/vorbis
+	url = https://github.com/xiph/vorbis.git
+	shallow = true
+[submodule "external/theora"]
+	path = external/theora
+	url = https://github.com/xiph/theora.git
+	shallow = true
+[submodule "external/vkd3d"]
+	path = external/vkd3d
+	url = https://gitlab.winehq.org/wine/vkd3d.git
+	shallow = true
+[submodule "external/SPIRV-Cross"]
+	path = external/SPIRV-Cross
+	url = https://github.com/KhronosGroup/SPIRV-Cross.git
+	shallow = true
+[submodule "external/sse2neon"]
+	path = external/sse2neon
+	url = https://github.com/DLTcollab/sse2neon.git
+	shallow = true
+[submodule "external/libarchive"]
+	path = external/libarchive
+	url = https://github.com/libarchive/libarchive.git
+	shallow = true
+[submodule "external/xz"]
+	path = external/xz
+	url = https://github.com/tukaani-project/xz.git
+	shallow = true
+[submodule "external/dawn"]
+	path = external/dawn
+	url = https://dawn.googlesource.com/dawn
+	shallow = true
+	branch = chromium/8103

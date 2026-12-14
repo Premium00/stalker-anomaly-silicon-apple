@@ -1,0 +1,309 @@
+-- Render test harness helpers (tools/render_harness). Test-only: nothing calls these unless a --script line does,
+-- e.g. `10 console run_string xr_harness.tp(-200,-20,-150,90)`. Needs the -dbg engine flag for run_string.
+
+local function log(fmt, ...)
+	printf("%s", "HARNESS " .. string.format(fmt, ...))
+	exec_console_cmd("flush") -- the engine log is buffered and a scripted run can be killed on the way out
+end
+
+-- prints where the player is and the Cordon's named places
+function probe()
+	local p = db.actor:position()
+	log("actor %.1f %.1f %.1f lvid=%d gvid=%d level=%s time=%02d:%02d weather=%s",
+		p.x, p.y, p.z, db.actor:level_vertex_id(), db.actor:game_vertex_id(), level.name(),
+		level.get_time_hours(), level.get_time_minutes(), level.get_weather())
+end
+
+function places()
+	local n = 0
+	for name, smart in pairs(sim_board.get_sim_board().smarts_by_names) do
+		local o = alife_object(smart.id)
+		if o and o.position and (string.find(name, "esc_") or string.find(name, "trader")) then
+			log("smart %s %.1f %.1f %.1f", name, o.position.x, o.position.y, o.position.z)
+			n = n + 1
+		end
+	end
+	for _, story in ipairs({"esc_m_trader", "esc_wolf", "esc_fox", "esc_lis"}) do
+		local id = get_story_object_id(story)
+		local o = id and alife_object(id)
+		if o then
+			log("story %s %.1f %.1f %.1f", story, o.position.x, o.position.y, o.position.z)
+		end
+	end
+end
+
+-- teleports the player; yaw in degrees (0 = +z, 90 = +x)
+function tp(x, y, z, yaw)
+	db.actor:set_actor_position(vector():set(x, y, z))
+	if yaw then
+		db.actor:set_actor_direction(math.rad(yaw))
+	end
+	log("tp %.1f %.1f %.1f yaw=%s", x, y, z, tostring(yaw))
+end
+
+-- next to a story object (the trader sits in the Cordon bunker)
+function tp_story(story, yaw)
+	local id = get_story_object_id(story)
+	local o = id and alife_object(id)
+	if not o then
+		log("no story object %s", story)
+		return
+	end
+	tp(o.position.x, o.position.y + 0.3, o.position.z, yaw)
+end
+
+-- sets the game clock to hh:mm and applies the weather for that time at once
+function time(hh, mm)
+	local now = level.get_time_hours() * 60 + level.get_time_minutes()
+	local want = hh * 60 + (mm or 0)
+	local delta = (want - now) % (24 * 60)
+	level.change_game_time(0, math.floor(delta / 60), delta % 60)
+	level_weathers.get_weather_manager():forced_weather_change()
+	log("time now %02d:%02d", level.get_time_hours(), level.get_time_minutes())
+end
+
+-- a weather preset by file name (w_clear1, w_rain2, w_foggy1, ...)
+function weather(name)
+	level.set_weather(name, true)
+	log("weather %s", name)
+end
+
+-- practically stops the clock so repeated screenshots show the same sky (set the time first, then the weather)
+function freeze()
+	level.set_time_factor(0.0001)
+	log("frozen factor=%.4f", level.get_time_factor())
+end
+
+-- where the clock and the weather are (the environment follows the game time)
+function status()
+	log("status time=%02d:%02d weather=%s weight=%.2f rain=%.2f factor=%.4f sun=%s",
+		level.get_time_hours(), level.get_time_minutes(), level.get_weather(), level.get_weather_weight(),
+		level.rain_factor(), level.get_time_factor(), tostring(level.is_sun_visible and level.is_sun_visible() or "?"))
+end
+
+-- the distance the crosshair ray reports (the engine's static-geometry ray query); ~0 or huge means the query misses
+function ray()
+	log("ray target_dist=%.2f", level.get_target_dist())
+end
+
+-- static-geometry ray queries around the player, like the rain drops do: from above straight down and tilted, and from the
+-- player straight up. A drop whose query misses the roof falls through it.
+function rays()
+	local p = db.actor:position()
+	local function pick(from, dir, range)
+		local r = ray_pick(from, dir, range, rq_target.rqtStatic, nil)
+		if r:query() then return r:get_distance() end
+		return -1
+	end
+	local down = vector():set(0, -1, 0)
+	local tilt = vector():set(0.17, -0.985, 0.0)
+	local tilt2 = vector():set(-0.12, -0.985, 0.12)
+	local up = vector():set(0, 1, 0)
+	log("rays player y=%.2f up=%.2f", p.y, pick(vector():set(p.x, p.y + 1.5, p.z), up, 60))
+	for _, h in ipairs({6, 20, 40}) do
+		local from = vector():set(p.x, p.y + h, p.z)
+		log("rays from +%d: down=%.2f tilt=%.2f tilt2=%.2f", h, pick(from, down, 80), pick(from, tilt, 80), pick(from, tilt2, 80))
+	end
+end
+
+-- sets the clock and the weather in one go: time first, then the weather (changing the time makes the weather manager pick a new
+-- weather), and keeps the manager from choosing another one while a scene is shot
+function env(hh, mm, name)
+	local now = level.get_time_hours() * 60 + level.get_time_minutes()
+	local want = hh * 60 + (mm or 0)
+	local delta = (want - now) % (24 * 60)
+	level.change_game_time(0, math.floor(delta / 60), delta % 60)
+	level.set_weather(name, true)
+	local wm = level_weathers.get_weather_manager()
+	if wm then
+		wm.update = function() end
+	end
+	safe()
+	status()
+end
+
+-- keeps the player alive and clean (teleporting into a camp or an anomaly field would end the shot in a death screen)
+local safe_registered = false
+local function keep_safe()
+	local a = db.actor
+	if a then
+		a:set_health_ex(1)
+		pcall(function() a.radiation = 0 end)
+		pcall(function() a.bleeding = 0 end)
+	end
+end
+
+function safe()
+	if not safe_registered then
+		safe_registered = true
+		RegisterScriptCallback("actor_on_update", keep_safe)
+		-- a bite or a bullet would put the blood overlay on the shot
+		RegisterScriptCallback("actor_on_before_hit", function(s_hit, bone_id)
+			s_hit.power = 0
+		end)
+	end
+	keep_safe()
+	log("safe")
+end
+
+-- opens the PDA on a page ("eptMap", "eptTasks", "eptNPC", ...) without the item's raise animation (the key P plays that first)
+function pda(tab)
+	local m = ActorMenu.get_pda_menu()
+	m:ShowDialog(true)
+	m:SetActiveSubdialog(tab or "eptTasks")
+	log("pda %s", tab or "eptTasks")
+end
+
+-- the player's flashlight on (the torch key is handled by Lua scripts that need engine exports this port lacks)
+function torch(on)
+	local t = db.actor:object("device_torch")
+	if not t then
+		alife_create_item("device_torch", db.actor)
+		log("torch created, enable it with another call")
+		return
+	end
+	t:enable_torch(on ~= false)
+	log("torch %s", tostring(t:torch_enabled()))
+end
+
+-- prints the options menu tree as the player would see it: one line per page with its rows, and OPTIONS LOCKED for a row whose console
+-- command the device profile locks (there must be none: docs/ios-port/SETTINGS.md). Needs the menu code, so call it from the main menu.
+function options_tree()
+	if #ui_options.options == 0 then
+		ui_options.init_opt_base()
+	end
+	local locked = 0
+	local function walk(node, path)
+		for _, child in ipairs(node) do
+			local child_path = path ~= "" and (path .. "/" .. child.id) or child.id
+			if child.sh then
+				local ids = {}
+				for _, row in ipairs(child.gr or {}) do
+					if row.type ~= "line" and row.type ~= "slide" and row.type ~= "title" and row.type ~= "desc" then
+						ids[#ids + 1] = row.id
+						if row.cmd and gfx_is_locked and gfx_is_locked(row.cmd) then
+							locked = locked + 1
+							log("OPTIONS LOCKED %s/%s -> %s", child_path, row.id, row.cmd)
+						end
+					end
+				end
+				log("OPTIONS page %s (%d rows): %s", child_path, #ids, table.concat(ids, " "))
+			elseif child.gr then
+				walk(child.gr, child_path)
+			end
+		end
+	end
+	walk(ui_options.options, "")
+	log("OPTIONS locked rows visible: %d (locks %s)", locked, tostring(gfx_locks_active and gfx_locks_active() or false))
+end
+
+-- a story character (esc_m_trader, esc_wolf, ...) starts talking to the player: the dialog window opens
+function talk(story)
+	local id = get_story_object_id(story)
+	local npc = id and level.object_by_id(id)
+	if not npc then
+		log("no online story object %s", story)
+		return
+	end
+	db.actor:run_talk_dialog(npc, false)
+	log("talk %s", story)
+end
+
+-- plays a particle effect of particles.xr (`_samples_particles_\fire_01`, `explosions\explosion_dynamite`, ...) `dist` metres in front of the
+-- player, `up` metres above his feet. The effect loops until `particles_stop()`.
+local playing = {}
+function particle(name, dist, up)
+	local cam = device().cam_dir
+	local p = db.actor:position()
+	local at = vector():set(p.x + cam.x * dist, p.y + (up or 0), p.z + cam.z * dist)
+	local fx = particles_object(name)
+	fx:play_at_pos(at)
+	playing[#playing + 1] = fx
+	log("particle %s at %.1f %.1f %.1f", name, at.x, at.y, at.z)
+end
+
+function particles_stop()
+	for _, fx in ipairs(playing) do
+		fx:stop()
+	end
+	playing = {}
+end
+
+-- the blowout's sky and light, `from` seconds into the effect (`fx_blowout_day` / `fx_blowout_night`): the surge manager plays the same
+-- one, but only through its several-minute script of waves, cover and deaths
+function blowout(night, from)
+	local fx = night and "fx_blowout_night" or "fx_blowout_day"
+	level.start_weather_fx_from_time(fx, from or 0)
+	log("blowout %s from %s s", fx, tostring(from or 0))
+end
+
+-- a night vision device (device_torch_nv_1 .. 3) into the torch slot, as the player wears it: the first call creates it, the second slots it
+function nvg(section)
+	section = section or "device_torch_nv_2"
+	local d = db.actor:object(section)
+	if not d then
+		alife_create_item(section, db.actor)
+		log("nvg %s created, call again to slot it", section)
+		return
+	end
+	db.actor:move_to_slot(d, 10)
+	log("nvg %s in the torch slot", section)
+end
+
+-- the night vision effect and its goggle frame (the torch slot's device decides the frame texture), as the device script switches it
+function nightvision(on, section)
+	item_device.set_nightvision(section or "device_torch_nv_2", on ~= false)
+	log("nightvision %s %s", tostring(on ~= false), section or "device_torch_nv_2")
+end
+
+-- a weapon section (wpn_svd_1p29 has its scope built on) into `slot` (2 is the primary); then the slot's key (`key 2`) draws it
+function weapon(section, slot)
+	local w = db.actor:object(section)
+	if not w then
+		alife_create_item(section, db.actor)
+		log("weapon %s created, call again to put it in the slot", section)
+		return
+	end
+	db.actor:move_to_slot(w, slot or 2)
+	log("weapon %s in slot %d", section, slot or 2)
+end
+
+-- the walkable ground height of the AI map around (x, z), one line per x: where the player may stand near a point of interest
+function ground(x, z, step, n)
+	for i = -n, n do
+		local line = {}
+		for j = -n, n do
+			local px, pz = x + i * step, z + j * step
+			local vid = level.vertex_id(vector():set(px, db.actor:position().y, pz))
+			local ok = vid and vid < 4000000000
+			local pos = ok and level.vertex_position(vid)
+			line[#line + 1] = ok and string.format("%.1f", pos.y) or "  - "
+		end
+		log("ground x=%.0f (z from %.0f by %d): %s", x + i * step, z - n * step, step, table.concat(line, " "))
+	end
+end
+
+-- what the player holds: the active item and the weapon slots
+function hands()
+	local a = db.actor:active_item()
+	local function name(o) return o and o:section() or "-" end
+	log("hands active=%s slot1=%s slot2=%s slot0=%s", name(a), name(db.actor:item_in_slot(1)), name(db.actor:item_in_slot(2)), name(db.actor:item_in_slot(0)))
+end
+
+-- aims down the sights (the zoom key's action, as the game's own scripts press it); zoom(false) releases it
+function zoom(on)
+	if on == false then
+		level.release_action(bind_to_dik(key_bindings.kWPN_ZOOM))
+	else
+		level.press_action(bind_to_dik(key_bindings.kWPN_ZOOM))
+	end
+	log("zoom %s", tostring(on ~= false))
+end
+
+-- Lua heap in KB (collectgarbage("count"): what the Lua state holds, garbage included) next to the level name, for the memory runs
+-- (tools/render_harness/mem_report.sh). The Lua heap is not in the malloc counters on the Mac (LuaJIT allocates its own), but it would be
+-- in the wasm heap, so the report adds it.
+function mem(tag)
+	local ok, name = pcall(function() return level.name() end)
+	log("MEM %s lua_kb=%.0f level=%s", tostring(tag or ""), collectgarbage("count"), ok and tostring(name) or "-")
+end

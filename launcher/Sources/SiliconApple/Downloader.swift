@@ -85,7 +85,8 @@ final class Downloader: NSObject, ObservableObject {
 
     // MARK: pause, resume, cancel
 
-    var canPause: Bool { transfer != nil && (direct != nil || modDBDownload != nil || modDBResumeData != nil) }
+    /// Pause and Resume are offered for the whole download: a ModDB file the server cannot resume starts again.
+    var canPause: Bool { transfer != nil && (direct != nil || modDBStart != nil) }
 
     func pause() {
         guard var t = transfer, !t.paused else { return }
@@ -94,14 +95,16 @@ final class Downloader: NSObject, ObservableObject {
         transfer = t
         if let job = direct {
             job.pause()
-        } else if let download = modDBDownload {
+        } else {
             pausing = true
             timeoutTask?.cancel()
             webView.stopLoading()
-            download.cancel { [weak self] data in
-                Task { @MainActor in self?.modDBResumeData = data }
+            if let download = modDBDownload {
+                download.cancel { [weak self] data in
+                    Task { @MainActor in if let data { self?.modDBResumeData = data } }
+                }
+                modDBDownload = nil
             }
-            modDBDownload = nil
         }
     }
 

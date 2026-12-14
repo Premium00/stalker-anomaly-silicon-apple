@@ -60,12 +60,14 @@ it the next time they open the launcher, which then offers **Update modpack**.
   - `convert`: `{ "mod", "file", "to": "dds" }`. Re-encodes a texture the Metal loader cannot read
     (a PNG with a `.dds` name).
 - `settings/user.ltx`, `settings/axr_options.ltx`: the recommended engine, graphics and MCM settings.
-  New installs get them; while **Recommended settings** is on they are applied before each start,
-  keeping the player's key bindings (`bind*`) and resolution (`vid_mode`).
+  The modpack's first install applies them (marked by `appdata/.recommended-settings`), and so does
+  switching **Recommended settings** on again; the player's own changes in between stay. Key bindings
+  (`bind*`) are kept. `vid_mode` becomes the main screen's pixels and `r__render_scale` keeps the 3D
+  scene near 1920x1200 (`ScreenFit` in `Settings.swift`).
 
 ## Base pack
 
-The reference setup has files that come from no listed archive (bundled packs, voice packs) or
+The reference setup has files that come from no listed archive (bundled packs) or
 whose winning version differs from what the load order gives. They ship as one archive, attached
 to the release tagged `base-1`, and installed as the mod `silicon-apple-base` near the end of the
 order. To rebuild it after a modpack change, see `scripts/make-base-archive.py` (its header lists

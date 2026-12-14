@@ -1,0 +1,150 @@
+#include "stdafx.h"
+#include "uicursor.h"
+#include "xr_level_controller.h"
+
+#include "ui/UIStatic.h"
+#include "ui/UIBtnHint.h"
+#include "xrEngine/IInputReceiver.h"
+
+#define C_DEFAULT	D3DCOLOR_XRGB(0xff,0xff,0xff)
+
+CUICursor::CUICursor()
+	: m_static(NULL), m_b_use_win_cursor(false)
+{
+	bVisible = false;
+	vPrevPos.set(0.0f, 0.0f);
+	vPos.set(0.f, 0.f);
+	InitInternal();
+	Device.seqRender.Add(this, -3/*2*/);
+	Device.seqResolutionChanged.Add(this);
+}
+
+//--------------------------------------------------------------------
+CUICursor::~CUICursor()
+{
+	xr_delete(m_static);
+	Device.seqRender.Remove(this);
+	Device.seqResolutionChanged.Remove(this);
+}
+
+void CUICursor::OnScreenResolutionChanged()
+{
+	xr_delete(m_static);
+	InitInternal();
+}
+
+void CUICursor::InitInternal()
+{
+	m_static = xr_new<CUIStatic>();
+	m_static->InitTextureEx("ui\\ui_ani_cursor", "hud\\cursor");
+	Frect rect;
+	rect.set(0.0f, 0.0f, 40.0f, 40.0f);
+	m_static->SetTextureRect(rect);
+	Fvector2 sz;
+	sz.set(rect.rb);
+	sz.x *= ui_core::get_current_kx(); // static; UI() is still null while ui_core constructs its cursor
+
+	m_static->SetWndSize(sz);
+	m_static->SetStretchTexture(true);
+
+#ifdef XR_PLATFORM_APPLE
+	// The pointer is CInput's own (SDL relative motion, scaled to UI units while a dialog is up); there is no OS cursor to follow.
+	m_b_use_win_cursor = false;
+#else
+	u32 screen_size_x = GetSystemMetrics(SM_CXSCREEN);
+	u32 screen_size_y = GetSystemMetrics(SM_CYSCREEN);
+	m_b_use_win_cursor = (screen_size_y >= Device.dwHeight && screen_size_x >= Device.dwWidth);
+#endif
+}
+
+//--------------------------------------------------------------------
+u32 last_render_frame = 0;
+
+void CUICursor::OnRender()
+{
+	g_btnHint->OnRender();
+	g_statHint->OnRender();
+
+	if (!IsVisible()) return;
+#ifdef DEBUG
+	VERIFY(last_render_frame != Device.dwFrame);
+	last_render_frame = Device.dwFrame;
+
+	if(bDebug)
+	{
+	CGameFont* F		= UI().Font().pFontDI;
+	F->SetAligment		(CGameFont::alCenter);
+	F->SetHeightI		(0.02f);
+	F->OutSetI			(0.f,-0.9f);
+	F->SetColor			(0xffffffff);
+	Fvector2			pt = GetCursorPosition();
+	F->OutNext			("%f-%f",pt.x, pt.y);
+	}
+#endif
+
+	u32 curFrame = Device.dwFrame;
+	if (curFrame == last_render_frame)
+		return;
+
+	m_static->SetWndPos(vPos);
+	m_static->Update();
+	m_static->Draw();
+
+	last_render_frame = curFrame;
+}
+
+Fvector2 CUICursor::GetCursorPosition()
+{
+	return vPos;
+}
+
+Fvector2 CUICursor::GetCursorPositionDelta()
+{
+	Fvector2 res_delta;
+
+	res_delta.x = vPos.x - vPrevPos.x;
+	res_delta.y = vPos.y - vPrevPos.y;
+	return res_delta;
+}
+
+void CUICursor::UpdateCursorPosition(int _dx, int _dy)
+{
+	Fvector2 p;
+	vPrevPos = vPos;
+	if (m_b_use_win_cursor)
+	{
+		Ivector2 pti;
+		IInputReceiver::IR_GetMousePosReal(pti);
+		p.x = (float)pti.x;
+		p.y = (float)pti.y;
+		vPos.x = p.x * (UI_BASE_WIDTH / (float)Device.clientWidth);
+		vPos.y = p.y * (UI_BASE_HEIGHT / (float)Device.clientHeight);
+	}
+	else
+	{
+		float sens = 1.0f;
+		vPos.x += _dx * sens;
+		vPos.y += _dy * sens;
+	}
+	clamp(vPos.x, 0.f, UI_BASE_WIDTH);
+	clamp(vPos.y, 0.f, UI_BASE_HEIGHT);
+}
+
+void CUICursor::OnVisibilityChanged()
+{
+#ifdef XR_PLATFORM_APPLE
+	// A visible cursor means a dialog is up: the controller layer switches to its Menu context.
+	xr_pad_ui_context(bVisible, vPos);
+#endif
+}
+
+void CUICursor::SetUICursorPosition(Fvector2 pos)
+{
+	vPos = pos;
+	POINT p;
+	p.x = iFloor(vPos.x / (UI_BASE_WIDTH / (float)Device.clientWidth));
+	p.y = iFloor(vPos.y / (UI_BASE_HEIGHT / (float)Device.clientHeight));
+	if (m_b_use_win_cursor)
+		ClientToScreen(Device.m_hWnd, (LPPOINT)&p);
+	SetCursorPos(p.x, p.y);
+}

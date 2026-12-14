@@ -2,18 +2,19 @@ import AppKit
 import SwiftUI
 import WebKit
 
-// The launcher's look: an "Elektra" anomaly on a PDA screen. Graphite, a grid and scanlines,
-// one electric blue, sharp corners, monospaced labels. Nothing of the system's form style.
+// The launcher's look: black and white like the website. Graphite, a grid and scanlines,
+// white as the only accent, sharp corners, monospaced labels. Nothing of the system's form style.
 enum Theme {
-    static let bg = Color(red: 0.055, green: 0.063, blue: 0.075)
-    static let panel = Color(red: 0.085, green: 0.098, blue: 0.115)
-    static let line = Color(red: 0.20, green: 0.24, blue: 0.28)
-    static let text = Color(red: 0.86, green: 0.90, blue: 0.93)
-    static let dim = Color(red: 0.52, green: 0.58, blue: 0.64)
-    static let arc = Color(red: 0.36, green: 0.78, blue: 1.00)      // electric blue
-    static let arcHot = Color(red: 0.80, green: 0.95, blue: 1.00)   // the white core of an arc
-    static let ok = Color(red: 0.36, green: 0.78, blue: 1.00)
+    static let bg = Color(red: 0.067, green: 0.067, blue: 0.075)
+    static let panel = Color(red: 0.106, green: 0.106, blue: 0.122)
+    static let line = Color(red: 0.24, green: 0.24, blue: 0.267)
+    static let text = Color(red: 0.95, green: 0.95, blue: 0.953)
+    static let dim = Color(red: 0.56, green: 0.56, blue: 0.59)
+    static let arc = Color(red: 0.93, green: 0.93, blue: 0.935)     // the accent: near white
+    static let arcHot = Color(red: 0.78, green: 0.78, blue: 0.80)   // pressed
+    static let ok = Color(red: 0.93, green: 0.93, blue: 0.935)
     static let warn = Color(red: 1.00, green: 0.42, blue: 0.30)
+    static let switchOn = Color(red: 0.50, green: 0.50, blue: 0.53) // a switch's track: the knob is always white
     static func mono(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         .system(size: size, weight: weight, design: .monospaced)
     }
@@ -26,7 +27,7 @@ struct ZoneBackground: View {
     var body: some View {
         ZStack {
             Theme.bg
-            RadialGradient(colors: [Theme.arc.opacity(0.13), .clear], center: UnitPoint(x: 0.85, y: 0.0),
+            RadialGradient(colors: [Theme.arc.opacity(0.07), .clear], center: UnitPoint(x: 0.85, y: 0.0),
                            startRadius: 0, endRadius: 520)
             Canvas { ctx, size in
                 let grid: CGFloat = 32
@@ -81,7 +82,7 @@ struct ZoneButtonStyle: ButtonStyle {
             .foregroundStyle(primary ? Theme.bg : Theme.arc)
             .background(primary ? (configuration.isPressed ? Theme.arcHot : Theme.arc) : Color.clear)
             .overlay(Rectangle().stroke(Theme.arc, lineWidth: 1))
-            .shadow(color: primary && enabled ? Theme.arc.opacity(0.45) : .clear, radius: configuration.isPressed ? 2 : 8)
+            .shadow(color: primary && enabled ? Theme.arc.opacity(0.18) : .clear, radius: configuration.isPressed ? 2 : 8)
             .opacity(enabled ? 1 : 0.35)
             .contentShape(Rectangle())
     }
@@ -178,7 +179,7 @@ struct RootView: View {
             }
         }
         .preferredColorScheme(.dark)
-        .tint(Theme.arc)
+        .tint(Theme.switchOn)
         .sheet(isPresented: Binding(
             get: { model.downloader.webViewVisible && model.downloader.showSheet },
             set: { if !$0 { model.downloader.showSheet = false } }
@@ -201,7 +202,7 @@ struct LogoMark: View {
                 .resizable()
                 .scaledToFit()
                 .foregroundStyle(Theme.text)
-                .shadow(color: Theme.arc.opacity(0.6), radius: 10)
+                .shadow(color: Theme.arc.opacity(0.22), radius: 10)
         }
     }
 }
@@ -222,11 +223,11 @@ struct Header: View {
                     .font(Theme.mono(30, .heavy))
                     .kerning(4)
                     .foregroundStyle(Theme.text)
-                    .shadow(color: Theme.arc.opacity(0.6), radius: 10)
+                    .shadow(color: Theme.arc.opacity(0.22), radius: 10)
                 ArcLine()
                     .stroke(Theme.arc, style: StrokeStyle(lineWidth: 1.2, lineJoin: .miter))
                     .frame(width: 290, height: 8)
-                    .shadow(color: Theme.arc, radius: 4)
+                    .shadow(color: Theme.arc.opacity(0.35), radius: 4)
                 Text("S.T.A.L.K.E.R. ANOMALY 1.5.3  ·  ARM64  ·  METAL")
                     .font(Theme.mono(11, .medium)).kerning(1.5).foregroundStyle(Theme.dim)
             }
@@ -360,11 +361,11 @@ struct ModpackStep: View {
                     Toggle(isOn: $model.recommendedSettings) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("RECOMMENDED SETTINGS").font(Theme.mono(11, .bold)).kerning(1)
-                            Text("Tested graphics and mod options, set again at every start. Key bindings and resolution stay yours.")
+                            Text("Tested graphics and mod options, fitted to your screen. Set on install and when switched on; your own changes stay. Key bindings stay yours.")
                                 .font(.system(size: 11)).foregroundStyle(Theme.dim)
                         }
                     }
-                    .toggleStyle(.switch).tint(Theme.arc)
+                    .toggleStyle(.switch).tint(Theme.switchOn)
                 }
                 if !model.gameReady && !forceShow {
                     ZoneText("Install Stalker Anomaly first.")
@@ -594,7 +595,7 @@ struct PlayBar: View {
             Toggle(isOn: $model.showFPS) {
                 Text("FPS COUNTER").font(Theme.mono(11, .bold)).kerning(1).foregroundStyle(Theme.dim)
             }
-            .toggleStyle(.switch).controlSize(.mini).tint(Theme.arc)
+            .toggleStyle(.switch).controlSize(.mini).tint(Theme.switchOn)
             .help("Show Apple's Metal performance HUD in the game: frames per second and frame time.")
             Button(action: model.play) {
                 Text("PLAY")
@@ -603,7 +604,7 @@ struct PlayBar: View {
                     .foregroundStyle(canPlay ? Theme.bg : Theme.dim)
                     .background(canPlay ? Theme.arc : Theme.panel)
                     .overlay(Rectangle().stroke(canPlay ? Theme.arcHot : Theme.line, lineWidth: 1))
-                    .shadow(color: canPlay ? Theme.arc.opacity(0.7) : .clear, radius: 14)
+                    .shadow(color: canPlay ? Theme.arc.opacity(0.25) : .clear, radius: 14)
             }
             .buttonStyle(.plain)
             .keyboardShortcut(.defaultAction)
@@ -650,9 +651,9 @@ struct IconView: View {
         let body = RoundedRectangle(cornerRadius: 185, style: .continuous)
         ZStack {
             body
-                .fill(LinearGradient(colors: [Color(red: 0.12, green: 0.14, blue: 0.17), Theme.bg],
+                .fill(LinearGradient(colors: [Color(red: 0.14, green: 0.14, blue: 0.15), Theme.bg],
                                      startPoint: .top, endPoint: .bottom))
-                .overlay(RadialGradient(colors: [Theme.arc.opacity(0.12), .clear], center: .center,
+                .overlay(RadialGradient(colors: [Theme.arc.opacity(0.06), .clear], center: .center,
                                         startRadius: 0, endRadius: 380).clipShape(body))
                 .overlay(body.stroke(Theme.arc.opacity(0.35), lineWidth: 4))
                 .frame(width: 824, height: 824)

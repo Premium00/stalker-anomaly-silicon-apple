@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the native engine (anomaly.app) from the upstream port in engine/ plus our patches.
+# Builds the native engine (anomaly.app) from engine/: the upstream port with our patches in it.
 #
 #   scripts/build-engine.sh [--clean] [--game-dir <Anomaly 1.5.3 folder>]
 #
@@ -16,20 +16,11 @@ engine="$repo/engine"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 
 echo "== sources"
-git -C "$repo" submodule update --init engine
-git -C "$engine" submodule update --init --depth 1 \
-  external/SDL external/openal-soft external/LuaJIT external/ogg external/vorbis external/theora \
-  external/SPIRV-Cross external/vkd3d external/sse2neon external/libarchive external/xz
-
-echo "== patches"
-for p in "$repo"/patches/engine/*.patch; do
-  if git -C "$engine" apply --reverse --check "$p" 2>/dev/null; then
-    echo "already applied: $(basename "$p")"
-  else
-    git -C "$engine" apply "$p"
-    echo "applied: $(basename "$p")"
-  fi
-done
+# The engine source is in engine/ (the port with patches/engine already applied); its libraries are submodules.
+git -C "$repo" submodule update --init --depth 1 \
+  engine/external/SDL engine/external/openal-soft engine/external/LuaJIT engine/external/ogg engine/external/vorbis \
+  engine/external/theora engine/external/SPIRV-Cross engine/external/vkd3d engine/external/sse2neon \
+  engine/external/libarchive engine/external/xz
 
 clean=0
 game_dir=""

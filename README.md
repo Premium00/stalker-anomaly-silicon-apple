@@ -1,8 +1,8 @@
 # S.T.A.L.K.E.R. Anomaly for Mac
 
 > Built on [Reidond/stalker-anomaly-arm64](https://github.com/Reidond/stalker-anomaly-arm64)
-> This project does not fork it: it uses that repository as
-> a submodule, adds a small set of patches on top, and wraps it in a launcher with a tested modpack.
+> This project includes that port's source, adds a small set of patches on top, and wraps it in a
+> launcher with a tested modpack.
 
 **S.T.A.L.K.E.R. Anomaly for Mac**, released as **stalker-anomaly-silicon-apple**.
 
@@ -87,12 +87,13 @@ render wrong on Metal, a nil guard in a mod script, a texture re-encoded so the 
 and a vision config fix. Patched files go into their own mod, last in the load order, so the authors'
 files stay untouched.
 
-**Base pack** is one archive with the rest of the reference setup: Polish voices, extra weapon
-textures and sounds from bundled packs, and the file versions that win in the reference load order.
+**Base pack** is one archive with the rest of the reference setup: extra weapon textures and sounds
+from bundled packs, and the file versions that win in the reference load order.
 
-**Recommended settings**: a switch in the launcher, on by default. It applies the tested graphics and
-MCM options before each start. Key bindings and screen resolution stay yours. Switched off, the
-launcher leaves your settings alone.
+**Recommended settings**: a switch in the launcher, on by default. The modpack's first install sets
+the tested graphics and MCM options, fitted to your screen: its full resolution, with the 3D scene
+kept near 1080p and scaled up by MetalFX on a Retina or 4K screen. After that your own changes stay;
+switch it off and on again to get the recommended settings back. Key bindings stay yours.
 
 Details: [docs/MODPACK.md](docs/MODPACK.md).
 
@@ -115,8 +116,8 @@ Needs Xcode, CMake 3.28+, Ninja and 7-Zip (`brew install cmake ninja sevenzip`).
 ## Repository layout
 
 ```
-engine/            submodule: Reidond/stalker-anomaly-arm64, pinned to a tested commit
-patches/engine/    our engine patches, applied by scripts/build-engine.sh
+engine/            engine source: Reidond/stalker-anomaly-arm64 at a tested commit, with our patches
+patches/engine/    our engine patches, each as a diff against that commit
 launcher/          the launcher (SwiftUI, Swift package)
 modpack/           manifest.json (mods, downloads, load order) and fixes/ (Mac fixes, settings)
 scripts/           build, package and release scripts

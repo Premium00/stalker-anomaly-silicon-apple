@@ -25,9 +25,13 @@ final class AppModel: ObservableObject {
     @Published var installed: [String: Bool] = [:]   // id -> enabled
     @Published var wanted: Set<String> = []          // mods ticked for install
     @Published var useMods = true
-    /// Keep the recommended (tested, stable) graphics and MCM settings: applied before each modded start.
+    /// The recommended (tested) graphics and MCM settings: set on the modpack's first install, and again when the
+    /// player switches this on. The player's own changes in between are left alone.
     @Published var recommendedSettings = UserDefaults.standard.object(forKey: "recommendedSettings") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(recommendedSettings, forKey: "recommendedSettings") }
+        didSet {
+            UserDefaults.standard.set(recommendedSettings, forKey: "recommendedSettings")
+            if recommendedSettings && !oldValue { applyRecommendedSettings() }
+        }
     }
     /// Start the game with Apple's Metal performance HUD (FPS and frame time in a corner).
     @Published var showFPS = UserDefaults.standard.bool(forKey: "showFPS") {
@@ -268,8 +272,10 @@ final class AppModel: ObservableObject {
                 let source = try await fetchFixes(fixes)
                 try FixesInstaller(paths: paths, log: { [weak self] l in Task { @MainActor in self?.log(l) } })
                     .install(fixes, from: source)
-                try RecommendedSettings(paths: paths, log: { [weak self] l in Task { @MainActor in self?.log(l) } })
-                    .installIfMissing(from: source)
+                if recommendedSettings {
+                    try RecommendedSettings(paths: paths, log: { [weak self] l in Task { @MainActor in self?.log(l) } })
+                        .applyOnce(from: source)
+                }
             }
             var order = m.mods.map(\.id)
             var enabled = Set(selected.map(\.id))
@@ -310,20 +316,19 @@ final class AppModel: ObservableObject {
     // MARK: play
 
     func play() {
-        let modded = useMods && modpackInstalled
-        if modded && recommendedSettings, let fixes = manifest?.fixes {
-            Task { @MainActor in
-                do {
-                    let source = try await fetchFixes(fixes)
-                    try RecommendedSettings(paths: paths, log: { [weak self] l in Task { @MainActor in self?.log(l) } })
-                        .apply(from: source)
-                } catch {
-                    log("Recommended settings not applied: \(error.localizedDescription)")
-                }
-                start(modded: modded)
+        start(modded: useMods && modpackInstalled)
+    }
+
+    private func applyRecommendedSettings() {
+        guard modpackInstalled, let fixes = manifest?.fixes else { return }
+        Task { @MainActor in
+            do {
+                let source = try await fetchFixes(fixes)
+                try RecommendedSettings(paths: paths, log: { [weak self] l in Task { @MainActor in self?.log(l) } })
+                    .apply(from: source)
+            } catch {
+                log("Recommended settings not applied: \(error.localizedDescription)")
             }
-        } else {
-            start(modded: modded)
         }
     }
 
